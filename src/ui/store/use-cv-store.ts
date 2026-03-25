@@ -1,0 +1,175 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+
+export type CVSection = 'personal' | 'experience' | 'projects' | 'education' | 'skills';
+
+export interface Experience {
+  id: string;
+  company: string;
+  position: string;
+  location: string;
+  startDate: string;
+  description: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  role: string;
+  link: string;
+  startDate: string;
+  description: string;
+}
+
+interface CVState {
+  sectionOrder: CVSection[];
+  personalInfo: {
+    fullName: string;
+    email: string;
+    phone: string;
+    summary: string;
+    courses: string; // Tambahkan ini
+    interests: string; // Tambahkan ini
+    links: { github: string; linkedin: string };
+  };
+  experiences: Experience[];
+  projects: Project[];
+  skills: { hard: string; soft: string };
+  education: {
+    school: string;
+    degree: string;
+    period: string;
+    gpa: string;
+    relevantSubjects: string; // Tambahkan ini
+  };
+
+  // Actions
+  reorderSection: (section: CVSection, direction: 'up' | 'down') => void;
+  setPersonalInfo: (info: Partial<CVState['personalInfo']>) => void;
+  setSkills: (skills: Partial<CVState['skills']>) => void;
+  setEducation: (edu: Partial<CVState['education']>) => void;
+
+  // Item Actions
+  addExperience: () => void;
+  updateExperience: (id: string, data: Partial<Experience>) => void;
+  removeExperience: (id: string) => void;
+  reorderExperience: (id: string, direction: 'up' | 'down') => void;
+
+  addProject: () => void;
+  updateProject: (id: string, data: Partial<Project>) => void;
+  removeProject: (id: string) => void;
+  reorderProject: (id: string, direction: 'up' | 'down') => void;
+}
+
+export const useCVStore = create<CVState>()(
+  persist(
+    (set) => ({
+      sectionOrder: ['personal', 'experience', 'projects', 'education', 'skills'],
+      personalInfo: {
+        fullName: 'PETER SAHANAYA',
+        email: '',
+        phone: '',
+        summary: '',
+        courses: '', // Inisialisasi kosong
+        interests: '', // Inisialisasi kosong
+        links: { github: '', linkedin: '' },
+      },
+      experiences: [],
+      projects: [],
+      skills: { hard: '', soft: '' },
+      education: {
+        school: '',
+        degree: '',
+        period: '',
+        gpa: '',
+        relevantSubjects: '', // Inisialisasi kosong
+      },
+
+      reorderSection: (section, direction) =>
+        set((state) => {
+          const index = state.sectionOrder.indexOf(section);
+          const newOrder = [...state.sectionOrder];
+          const target = direction === 'up' ? index - 1 : index + 1;
+          if (target >= 0 && target < newOrder.length) {
+            [newOrder[index], newOrder[target]] = [newOrder[target], newOrder[index]];
+          }
+          return { sectionOrder: newOrder };
+        }),
+
+      setPersonalInfo: (info) =>
+        set((state) => ({
+          personalInfo: {
+            ...state.personalInfo,
+            ...info,
+            links: info.links
+              ? { ...state.personalInfo.links, ...info.links }
+              : state.personalInfo.links,
+          },
+        })),
+
+      setSkills: (s) => set((state) => ({ skills: { ...state.skills, ...s } })),
+      setEducation: (e) => set((state) => ({ education: { ...state.education, ...e } })),
+
+      addExperience: () =>
+        set((state) => ({
+          experiences: [
+            ...state.experiences,
+            {
+              id: crypto.randomUUID(),
+              company: '',
+              position: '',
+              location: 'Remote',
+              startDate: '',
+              description: '',
+            },
+          ],
+        })),
+      updateExperience: (id, data) =>
+        set((state) => ({
+          experiences: state.experiences.map((exp) => (exp.id === id ? { ...exp, ...data } : exp)),
+        })),
+      removeExperience: (id) =>
+        set((state) => ({ experiences: state.experiences.filter((exp) => exp.id !== id) })),
+      reorderExperience: (id, direction) =>
+        set((state) => {
+          const index = state.experiences.findIndex((exp) => exp.id === id);
+          const newExps = [...state.experiences];
+          const target = direction === 'up' ? index - 1 : index + 1;
+          if (target >= 0 && target < newExps.length)
+            [newExps[index], newExps[target]] = [newExps[target], newExps[index]];
+          return { experiences: newExps };
+        }),
+
+      addProject: () =>
+        set((state) => ({
+          projects: [
+            ...state.projects,
+            {
+              id: crypto.randomUUID(),
+              name: '',
+              role: '',
+              link: '',
+              startDate: '',
+              description: '',
+            },
+          ],
+        })),
+      updateProject: (id, data) =>
+        set((state) => ({
+          projects: state.projects.map((p) => (p.id === id ? { ...p, ...data } : p)),
+        })),
+      removeProject: (id) =>
+        set((state) => ({ projects: state.projects.filter((p) => p.id !== id) })),
+      reorderProject: (id, direction) =>
+        set((state) => {
+          const index = state.projects.findIndex((p) => p.id === id);
+          const newProjs = [...state.projects];
+          const target = direction === 'up' ? index - 1 : index + 1;
+          if (target >= 0 && target < newProjs.length)
+            [newProjs[index], newProjs[target]] = [newProjs[target], newProjs[index]];
+          return { projects: newProjs };
+        }),
+    }),
+    { name: 'cv-builder-storage' }
+  )
+);
