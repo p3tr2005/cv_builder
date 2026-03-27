@@ -28,8 +28,8 @@ interface CVState {
     email: string;
     phone: string;
     summary: string;
-    courses: string; // Tambahkan ini
-    interests: string; // Tambahkan ini
+    courses: string;
+    interests: string;
     links: { github: string; linkedin: string };
   };
   experiences: Experience[];
@@ -40,16 +40,14 @@ interface CVState {
     degree: string;
     period: string;
     gpa: string;
-    relevantSubjects: string; // Tambahkan ini
+    relevantSubjects: string;
   };
 
-  // Actions
   reorderSection: (section: CVSection, direction: 'up' | 'down') => void;
   setPersonalInfo: (info: Partial<CVState['personalInfo']>) => void;
   setSkills: (skills: Partial<CVState['skills']>) => void;
   setEducation: (edu: Partial<CVState['education']>) => void;
 
-  // Item Actions
   addExperience: () => void;
   updateExperience: (id: string, data: Partial<Experience>) => void;
   removeExperience: (id: string) => void;
@@ -70,8 +68,8 @@ export const useCVStore = create<CVState>()(
         email: '',
         phone: '',
         summary: '',
-        courses: '', // Inisialisasi kosong
-        interests: '', // Inisialisasi kosong
+        courses: '',
+        interests: '',
         links: { github: '', linkedin: '' },
       },
       experiences: [],
@@ -82,7 +80,7 @@ export const useCVStore = create<CVState>()(
         degree: '',
         period: '',
         gpa: '',
-        relevantSubjects: '', // Inisialisasi kosong
+        relevantSubjects: '',
       },
 
       reorderSection: (section, direction) =>
@@ -101,9 +99,10 @@ export const useCVStore = create<CVState>()(
           personalInfo: {
             ...state.personalInfo,
             ...info,
-            links: info.links
-              ? { ...state.personalInfo.links, ...info.links }
-              : state.personalInfo.links,
+            links: {
+              ...state.personalInfo.links,
+              ...(info.links || {}),
+            },
           },
         })),
 

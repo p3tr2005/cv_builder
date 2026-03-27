@@ -6,10 +6,20 @@ import { Button } from '@/ui/components/button';
 import { CVSection, useCVStore } from '@/ui/store/use-cv-store';
 import html2canvas from 'html2canvas-pro';
 import jsPDF from 'jspdf';
-import { AlignLeft, ArrowLeftRight, Loader2, Settings2, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  AlignLeft,
+  ArrowLeftRight,
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+  Settings2,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 
 export default function DocumentPreview() {
-  const { personalInfo, experiences, education, projects, skills, sectionOrder } = useCVStore();
+  const { personalInfo, experiences, education, projects, skills, sectionOrder, reorderSection } =
+    useCVStore();
   const [zoom, setZoom] = useState(100);
   const [isExporting, setIsExporting] = useState(false);
   const documentRef = useRef<HTMLDivElement>(null);
@@ -36,11 +46,11 @@ export default function DocumentPreview() {
       ));
   };
 
-  const renderSection = (id: CVSection) => {
+  const renderSectionContent = (id: CVSection) => {
     switch (id) {
       case 'personal':
         return (
-          <header key={id} className="space-y-1">
+          <header className="space-y-1">
             <h1 className="text-3xl leading-none font-bold tracking-tight text-gray-900 uppercase">
               {personalInfo.fullName || 'YOUR NAME'}
             </h1>
@@ -92,7 +102,7 @@ export default function DocumentPreview() {
       case 'experience':
         return (
           experiences.length > 0 && (
-            <section key={id} className="space-y-2">
+            <section className="space-y-2">
               <h2 className="border-b-2 border-black pb-0.5 text-sm font-bold uppercase">
                 Experience
               </h2>
@@ -118,7 +128,7 @@ export default function DocumentPreview() {
       case 'projects':
         return (
           projects.length > 0 && (
-            <section key={id} className="space-y-2">
+            <section className="space-y-2">
               <h2 className="border-b-2 border-black pb-0.5 text-sm font-bold uppercase">
                 Technical Projects
               </h2>
@@ -129,7 +139,7 @@ export default function DocumentPreview() {
                       <span className="font-bold">{proj.name}</span>
                       <span className="font-bold">{proj.startDate}</span>
                     </div>
-                    <p className="text-[10px] font-medium italic">
+                    <p data-link={proj.link} className="text-[10px] font-medium italic">
                       {proj.role}
                       {proj.link && ` | ${proj.link}`}
                     </p>
@@ -144,7 +154,7 @@ export default function DocumentPreview() {
       case 'education':
         return (
           (education.school || education.degree) && (
-            <section key={id} className="space-y-2">
+            <section className="space-y-2">
               <h2 className="border-b-2 border-black pb-0.5 text-sm font-bold uppercase">
                 Education
               </h2>
@@ -173,7 +183,7 @@ export default function DocumentPreview() {
       case 'skills':
         return (
           (skills.hard || skills.soft || personalInfo.courses || personalInfo.interests) && (
-            <section key={id} className="space-y-2">
+            <section className="space-y-2">
               <h2 className="border-b-2 border-black pb-0.5 text-sm font-bold uppercase">
                 Skills & Others
               </h2>
@@ -209,7 +219,8 @@ export default function DocumentPreview() {
   };
 
   const downloadPDF = async () => {
-    if (!documentRef.current) return;
+    if (!documentRef.current || isExporting) return;
+    setIsExporting(true);
 
     try {
       const element = documentRef.current;
@@ -235,30 +246,23 @@ export default function DocumentPreview() {
         logging: false,
       });
 
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4',
-      });
-
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = pdf.internal.pageSize.getHeight();
-      const marginTop = layout.topBottom * 25.4;
-      const marginBottom = layout.topBottom * 25.4;
-      const effectivePageHeight = pdfHeight - marginTop - marginBottom;
+      const marginMM = layout.topBottom * 25.4;
+      const effectivePageHeight = pdfHeight - marginMM * 2;
       const scaleFactor = canvas.width / pdfWidth;
       const htmlToPdfRatio = pdfWidth / rootRect.width;
-      const effectivePixelHeight = effectivePageHeight * scaleFactor;
 
       let heightLeftPixels = canvas.height;
       let sY = 0;
       let isFirstPage = true;
 
       while (heightLeftPixels > 0) {
-        const currentMarginTop = isFirstPage ? 0 : marginTop;
+        const currentMarginTop = isFirstPage ? 0 : marginMM;
         const currentEffectivePixelHeight = isFirstPage
-          ? (pdfHeight - marginBottom) * scaleFactor
-          : effectivePixelHeight;
+          ? (pdfHeight - marginMM) * scaleFactor
+          : effectivePageHeight * scaleFactor;
         const currentPixelHeight = Math.min(heightLeftPixels, currentEffectivePixelHeight);
 
         const pageCanvas = document.createElement('canvas');
@@ -279,14 +283,16 @@ export default function DocumentPreview() {
           );
         }
 
-        const imgData = pageCanvas.toDataURL('image/png');
+        const imgData = pageCanvas.toDataURL('image/jpeg', 0.95);
         pdf.addImage(
           imgData,
-          'PNG',
+          'JPEG',
           0,
           currentMarginTop,
           pdfWidth,
-          pageCanvas.height / scaleFactor
+          pageCanvas.height / scaleFactor,
+          undefined,
+          'FAST'
         );
 
         const pageStartYHtml = sY / scaleFactor;
@@ -295,18 +301,14 @@ export default function DocumentPreview() {
         linkData.forEach((link) => {
           if (link.y >= pageStartYHtml && link.y < pageEndYHtml) {
             const relativeYInPdf = (link.y - pageStartYHtml) * htmlToPdfRatio + currentMarginTop;
-            const relativeXInPdf = link.x * htmlToPdfRatio;
-
             let finalUrl = link.url;
             if (finalUrl.startsWith('wa:')) {
-              const cleanNumber = finalUrl.replace('wa:', '').replace(/\D/g, '');
-              finalUrl = `https://wa.me/${cleanNumber}`;
+              finalUrl = `https://wa.me/${finalUrl.replace(/\D/g, '')}`;
             } else if (!finalUrl.startsWith('http')) {
               finalUrl = `https://${finalUrl}`;
             }
-
             pdf.link(
-              relativeXInPdf,
+              link.x * htmlToPdfRatio,
               relativeYInPdf,
               link.w * htmlToPdfRatio,
               link.h * htmlToPdfRatio,
@@ -324,6 +326,8 @@ export default function DocumentPreview() {
       pdf.save(`${personalInfo.fullName || 'CV'}_Resume.pdf`);
     } catch (error) {
       console.error('PDF Error:', error);
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -335,7 +339,6 @@ export default function DocumentPreview() {
 
   return (
     <div className="flex w-full flex-col items-center">
-      {/* Control Panel */}
       <div className="mb-4 flex w-full flex-wrap items-center justify-end gap-3 px-4">
         {isExporting && (
           <div className="text-primary flex animate-pulse items-center gap-2 text-xs font-bold">
@@ -403,7 +406,6 @@ export default function DocumentPreview() {
         </div>
       </div>
 
-      {/* Document Area */}
       <div
         className="flex w-full origin-top justify-center transition-transform duration-200"
         style={{ transform: `scale(${zoom / 100})` }}
@@ -416,7 +418,34 @@ export default function DocumentPreview() {
           }}
           className="flex min-h-[29.7cm] w-[21cm] flex-col gap-5 bg-white text-justify text-black shadow-2xl"
         >
-          {sectionOrder.map((sectionId) => renderSection(sectionId))}
+          {sectionOrder.map((sectionId) => {
+            const content = renderSectionContent(sectionId);
+            if (!content) return null;
+            return (
+              <div key={sectionId} className="group relative">
+                {/* Floating controls for ordering */}
+                <div className="absolute top-0 -left-10 flex flex-col gap-1 opacity-0 transition-opacity group-hover:opacity-100 print:hidden">
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="h-6 w-6 rounded-full border bg-white shadow-md"
+                    onClick={() => reorderSection(sectionId, 'up')}
+                  >
+                    <ChevronUp className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="h-6 w-6 rounded-full border bg-white shadow-md"
+                    onClick={() => reorderSection(sectionId, 'down')}
+                  >
+                    <ChevronDown className="h-4 w-4" />
+                  </Button>
+                </div>
+                {content}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
