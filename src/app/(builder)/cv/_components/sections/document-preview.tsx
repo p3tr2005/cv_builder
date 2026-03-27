@@ -3,12 +3,33 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/ui/components/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/ui/components/popover';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/ui/components/select';
+import { Slider } from '@/ui/components/slider';
 import { CVSection, useCVStore } from '@/ui/store/use-cv-store';
 import html2canvas from 'html2canvas-pro';
 import jsPDF from 'jspdf';
-import { ChevronDown, ChevronUp, Loader2, Settings2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2, Settings2, Type, ZoomIn, ZoomOut } from 'lucide-react';
 
-export default function DocumentPreview() {
+interface DocumentPreviewProps {
+  template: string;
+}
+
+interface SectionSettings {
+  [key: string]: {
+    font: string;
+    lineHeight: number;
+    fontSize: number;
+  };
+}
+
+export default function DocumentPreview({ template }: DocumentPreviewProps) {
   const {
     personalInfo,
     experiences,
@@ -30,16 +51,86 @@ export default function DocumentPreview() {
     lineHeight: 1.2,
   });
 
-  const renderBullets = (text: string) => {
+  const [sectionSettings, setSectionSettings] = useState<SectionSettings>({});
+
+  const updateSectionSetting = (
+    id: string,
+    key: 'font' | 'lineHeight' | 'fontSize',
+    value: any
+  ) => {
+    setSectionSettings((prev) => ({
+      ...prev,
+      [id]: {
+        font: 'font-sans',
+        lineHeight: layout.lineHeight,
+        fontSize: 10,
+        ...prev[id],
+        [key]: value,
+      },
+    }));
+  };
+
+  const templateConfig = {
+    'modern-ats': {
+      font: 'font-sans',
+      accentColor: 'border-black',
+      nameSize: 'text-3xl',
+      nameWeight: 'font-bold',
+      sectionSpacing: 'space-y-4',
+      containerGap: 'gap-5',
+      headingSize: 'text-sm',
+      bulletColor: 'bg-gray-700',
+    },
+    'professional-it': {
+      font: 'font-mono',
+      accentColor: 'border-blue-700',
+      nameSize: 'text-2xl',
+      nameWeight: 'font-extrabold',
+      sectionSpacing: 'space-y-2.5',
+      containerGap: 'gap-4',
+      headingSize: 'text-[13px]',
+      bulletColor: 'bg-blue-600',
+    },
+    'creative-minimal': {
+      font: 'font-serif',
+      accentColor: 'border-slate-300',
+      nameSize: 'text-4xl',
+      nameWeight: 'font-medium',
+      sectionSpacing: 'space-y-6',
+      containerGap: 'gap-7',
+      headingSize: 'text-base',
+      bulletColor: 'bg-slate-400',
+    },
+  }[template] || {
+    font: 'font-sans',
+    accentColor: 'border-black',
+    nameSize: 'text-3xl',
+    nameWeight: 'font-bold',
+    sectionSpacing: 'space-y-4',
+    containerGap: 'gap-5',
+    headingSize: 'text-sm',
+    bulletColor: 'bg-gray-700',
+  };
+
+  const renderBullets = (text: string, sectionId: string) => {
     if (!text) return null;
+    const settings = sectionSettings[sectionId];
+    const currentLineHeight = settings?.lineHeight || layout.lineHeight;
+    const currentFont = settings?.font || templateConfig.font;
+    const currentSize = settings?.fontSize || 10;
+
     return text
       .split('\n')
       .filter((line) => line.trim())
       .map((line, i) => (
-        <li key={i} className="relative list-none pl-4 text-justify text-[10px] text-gray-800">
+        <li
+          key={i}
+          className={`relative list-none pl-4 text-justify text-gray-800 ${currentFont}`}
+          style={{ lineHeight: currentLineHeight, fontSize: `${currentSize}px` }}
+        >
           <span
-            className="absolute left-0 h-1 w-1 rounded-full bg-gray-700"
-            style={{ top: `calc(${layout.lineHeight / 2}em - 2px)` }}
+            className={`absolute left-0 h-1 w-1 rounded-full ${templateConfig.bulletColor}`}
+            style={{ top: `calc(${currentLineHeight / 2}em - 2px)` }}
           />
           {line.trim().replace(/^[•\-\*]\s*/, '')}
         </li>
@@ -47,28 +138,32 @@ export default function DocumentPreview() {
   };
 
   const renderSectionContent = (id: CVSection) => {
-    // Safety check: Pastikan personalInfo tersedia
     if (!personalInfo) return null;
+    const settings = sectionSettings[id];
+    const currentFont = settings?.font || templateConfig.font;
+    const currentLineHeight = settings?.lineHeight || layout.lineHeight;
+    const currentSize = settings?.fontSize || 10;
 
     switch (id) {
       case 'personal': {
         const profileImage = personalInfo.profileImage;
-        // Gunakan default value jika imageConfig undefined (Fix error kamu)
         const imageConfig = personalInfo.imageConfig || {
           enabled: false,
           size: 80,
           position: 'right',
           grayscale: false,
         };
-
         const isImageVisible = imageConfig.enabled && profileImage;
 
         return (
           <header
-            className={`flex items-start gap-6 ${isImageVisible && imageConfig.position === 'left' ? 'flex-row-reverse' : 'flex-row'}`}
+            className={`flex items-start gap-6 ${isImageVisible && imageConfig.position === 'left' ? 'flex-row-reverse' : 'flex-row'} ${currentFont}`}
+            style={{ lineHeight: currentLineHeight }}
           >
             <div className="flex-1 space-y-1">
-              <h1 className="text-3xl leading-none font-bold tracking-tight text-gray-900 uppercase">
+              <h1
+                className={`${templateConfig.nameSize} ${templateConfig.nameWeight} leading-none tracking-tight text-gray-900 uppercase`}
+              >
                 {personalInfo.fullName || 'YOUR NAME'}
               </h1>
               <div className="flex flex-wrap items-center gap-x-1.5 text-[10px] leading-tight font-medium text-gray-600">
@@ -109,12 +204,14 @@ export default function DocumentPreview() {
                 )}
               </div>
               {personalInfo.summary && (
-                <p className="pt-2 text-justify text-[10px] font-normal whitespace-pre-line text-gray-800">
+                <p
+                  className="pt-2 text-justify font-normal whitespace-pre-line text-gray-800"
+                  style={{ fontSize: `${currentSize}px` }}
+                >
                   {personalInfo.summary}
                 </p>
               )}
             </div>
-
             {isImageVisible && (
               <div
                 className="shrink-0 overflow-hidden rounded-sm border border-gray-100 bg-gray-50 shadow-sm"
@@ -134,14 +231,19 @@ export default function DocumentPreview() {
       case 'experience':
         return (
           experiences.length > 0 && (
-            <section className="space-y-2">
-              <h2 className="border-b-2 border-black pb-0.5 text-sm font-bold uppercase">
+            <section
+              className={`space-y-2 ${currentFont}`}
+              style={{ lineHeight: currentLineHeight }}
+            >
+              <h2
+                className={`border-b-2 ${templateConfig.accentColor} pb-0.5 ${templateConfig.headingSize} font-bold uppercase`}
+              >
                 Experience
               </h2>
-              <div className="space-y-4">
+              <div className={templateConfig.sectionSpacing}>
                 {experiences.map((exp) => (
                   <div key={exp.id} className="break-inside-avoid space-y-0.5">
-                    <div className="flex justify-between text-[10px]">
+                    <div className="flex justify-between" style={{ fontSize: `${currentSize}px` }}>
                       <span className="font-bold">
                         {exp.company} —{' '}
                         <span className="font-medium text-gray-500 italic">{exp.location}</span>
@@ -149,20 +251,27 @@ export default function DocumentPreview() {
                       <span className="font-bold">{exp.startDate}</span>
                     </div>
                     <div className="flex items-center gap-1">
-                      <p className="text-[10px] font-medium italic">{exp.position}</p>
+                      <p className="font-medium italic" style={{ fontSize: `${currentSize}px` }}>
+                        {exp.position}
+                      </p>
                       {exp.link && (
                         <>
-                          <span className="text-[10px] text-gray-300">/</span>
+                          <span className="text-gray-300" style={{ fontSize: `${currentSize}px` }}>
+                            /
+                          </span>
                           <span
                             data-link={exp.link}
-                            className="cursor-pointer text-[9px] font-bold underline hover:text-blue-600"
+                            className="cursor-pointer font-bold underline hover:text-blue-600"
+                            style={{ fontSize: `${currentSize - 1}px` }}
                           >
                             Project Link
                           </span>
                         </>
                       )}
                     </div>
-                    <ul className="mt-1 flex flex-col gap-1">{renderBullets(exp.description)}</ul>
+                    <ul className="mt-1 flex flex-col gap-1">
+                      {renderBullets(exp.description, 'experience')}
+                    </ul>
                   </div>
                 ))}
               </div>
@@ -173,18 +282,23 @@ export default function DocumentPreview() {
       case 'projects':
         return (
           projects.length > 0 && (
-            <section className="space-y-2">
-              <h2 className="border-b-2 border-black pb-0.5 text-sm font-bold uppercase">
+            <section
+              className={`space-y-2 ${currentFont}`}
+              style={{ lineHeight: currentLineHeight }}
+            >
+              <h2
+                className={`border-b-2 ${templateConfig.accentColor} pb-0.5 ${templateConfig.headingSize} font-bold uppercase`}
+              >
                 Technical Projects
               </h2>
-              <div className="space-y-4">
+              <div className={templateConfig.sectionSpacing}>
                 {projects.map((proj) => (
                   <div key={proj.id} className="break-inside-avoid space-y-0.5">
-                    <div className="flex justify-between text-[10px]">
+                    <div className="flex justify-between" style={{ fontSize: `${currentSize}px` }}>
                       <span className="font-bold">{proj.name}</span>
                       <span className="font-bold">{proj.startDate}</span>
                     </div>
-                    <p className="text-[10px] font-medium italic">
+                    <p className="font-medium italic" style={{ fontSize: `${currentSize}px` }}>
                       {proj.role}
                       {proj.link && (
                         <>
@@ -198,7 +312,9 @@ export default function DocumentPreview() {
                         </>
                       )}
                     </p>
-                    <ul className="mt-1 flex flex-col gap-1">{renderBullets(proj.description)}</ul>
+                    <ul className="mt-1 flex flex-col gap-1">
+                      {renderBullets(proj.description, 'projects')}
+                    </ul>
                   </div>
                 ))}
               </div>
@@ -209,11 +325,16 @@ export default function DocumentPreview() {
       case 'education':
         return (
           (education.school || education.degree) && (
-            <section className="space-y-2">
-              <h2 className="border-b-2 border-black pb-0.5 text-sm font-bold uppercase">
+            <section
+              className={`space-y-2 ${currentFont}`}
+              style={{ lineHeight: currentLineHeight }}
+            >
+              <h2
+                className={`border-b-2 ${templateConfig.accentColor} pb-0.5 ${templateConfig.headingSize} font-bold uppercase`}
+              >
                 Education
               </h2>
-              <div className="text-[10px]">
+              <div style={{ fontSize: `${currentSize}px` }}>
                 <div className="flex justify-between font-bold uppercase">
                   <span>{education.school}</span>
                   <span>{education.period}</span>
@@ -238,14 +359,19 @@ export default function DocumentPreview() {
       case 'skills':
         return (
           (skills.hard || skills.soft || personalInfo.courses || personalInfo.interests) && (
-            <section className="space-y-2">
-              <h2 className="border-b-2 border-black pb-0.5 text-sm font-bold uppercase">
+            <section
+              className={`space-y-2 ${currentFont}`}
+              style={{ lineHeight: currentLineHeight }}
+            >
+              <h2
+                className={`border-b-2 ${templateConfig.accentColor} pb-0.5 ${templateConfig.headingSize} font-bold uppercase`}
+              >
                 Skills & Others
               </h2>
-              <div className="space-y-1 text-[10px]">
+              <div className="space-y-1" style={{ fontSize: `${currentSize}px` }}>
                 {skills.hard && (
                   <p>
-                    <span className="font-bold">Hard Skills:</span> {skills.hard}
+                    <span className="font-bold">Technical Skills:</span> {skills.hard}
                   </p>
                 )}
                 {skills.soft && (
@@ -287,18 +413,24 @@ export default function DocumentPreview() {
           )
         );
 
-      default:
+      default: {
         const custom = customSections.find((s) => s.id === id);
         return (
           custom && (
-            <section className="space-y-2">
-              <h2 className="border-b-2 border-black pb-0.5 text-sm font-bold uppercase">
+            <section
+              className={`space-y-2 ${currentFont}`}
+              style={{ lineHeight: currentLineHeight }}
+            >
+              <h2
+                className={`border-b-2 ${templateConfig.accentColor} pb-0.5 ${templateConfig.headingSize} font-bold uppercase`}
+              >
                 {custom.title || 'NEW SECTION'}
               </h2>
-              <ul className="mt-1 flex flex-col gap-1">{renderBullets(custom.content)}</ul>
+              <ul className="mt-1 flex flex-col gap-1">{renderBullets(custom.content, id)}</ul>
             </section>
           )
         );
+      }
     }
   };
 
@@ -390,7 +522,16 @@ export default function DocumentPreview() {
     const handleTrigger = () => downloadPDF();
     window.addEventListener('download-cv', handleTrigger);
     return () => window.removeEventListener('download-cv', handleTrigger);
-  }, [personalInfo, experiences, education, projects, skills, customSections, layout]);
+  }, [
+    personalInfo,
+    experiences,
+    education,
+    projects,
+    skills,
+    customSections,
+    layout,
+    sectionSettings,
+  ]);
 
   return (
     <div className="flex w-full flex-col items-center">
@@ -426,18 +567,6 @@ export default function DocumentPreview() {
               className="h-1 w-14"
             />
           </div>
-          <div className="flex flex-col items-center border-l pl-3">
-            <span className="text-[8px] font-bold text-gray-400 uppercase">Spacing</span>
-            <input
-              type="range"
-              min="1.0"
-              max="1.8"
-              step="0.05"
-              value={layout.lineHeight}
-              onChange={(e) => setLayout({ ...layout, lineHeight: parseFloat(e.target.value) })}
-              className="h-1 w-14"
-            />
-          </div>
         </div>
         <div className="bg-background flex items-center rounded-md border px-1 shadow-sm">
           <Button
@@ -466,18 +595,15 @@ export default function DocumentPreview() {
       >
         <div
           ref={documentRef}
-          style={{
-            padding: `${layout.topBottom}in ${layout.leftRight}in`,
-            lineHeight: layout.lineHeight,
-          }}
-          className="flex h-fit min-h-[29.7cm] w-[21cm] flex-col gap-5 overflow-hidden bg-white text-justify text-black shadow-2xl"
+          style={{ padding: `${layout.topBottom}in ${layout.leftRight}in` }}
+          className={`flex h-fit min-h-[29.7cm] w-[21cm] flex-col ${templateConfig.containerGap} overflow-hidden bg-white text-justify text-black shadow-2xl`}
         >
           {sectionOrder.map((sectionId) => {
             const content = renderSectionContent(sectionId);
             if (!content) return null;
             return (
               <div key={sectionId} className="group relative">
-                <div className="absolute top-0 -left-10 flex flex-col gap-1 opacity-0 transition-opacity group-hover:opacity-100 print:hidden">
+                <div className="absolute top-0 -left-12 z-10 flex flex-col gap-1 opacity-0 transition-opacity group-hover:opacity-100 print:hidden">
                   <Button
                     variant="secondary"
                     size="icon"
@@ -486,6 +612,85 @@ export default function DocumentPreview() {
                   >
                     <ChevronUp className="h-4 w-4" />
                   </Button>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="secondary"
+                        size="icon"
+                        className="h-6 w-6 rounded-full border bg-white shadow-md"
+                      >
+                        <Type className="h-3.5 w-3.5" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-52 p-3" side="right">
+                      <div className="space-y-3">
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-bold text-gray-400 uppercase">
+                            Font Family
+                          </label>
+                          <Select
+                            value={sectionSettings[sectionId]?.font || templateConfig.font}
+                            onValueChange={(val) => updateSectionSetting(sectionId, 'font', val)}
+                          >
+                            <SelectTrigger className="h-7 text-[10px]">
+                              <SelectValue placeholder="Select font" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="font-sans" className="text-[10px]">
+                                Sans Serif
+                              </SelectItem>
+                              <SelectItem value="font-serif" className="text-[10px]">
+                                Serif
+                              </SelectItem>
+                              <SelectItem value="font-mono" className="text-[10px]">
+                                Monospace
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between">
+                            <label className="text-[10px] font-bold text-gray-400 uppercase">
+                              Line Height
+                            </label>
+                            <span className="text-[10px] font-medium">
+                              {(
+                                sectionSettings[sectionId]?.lineHeight || layout.lineHeight
+                              ).toFixed(2)}
+                            </span>
+                          </div>
+                          <Slider
+                            min={1}
+                            max={2}
+                            step={0.05}
+                            value={[sectionSettings[sectionId]?.lineHeight || layout.lineHeight]}
+                            onValueChange={([val]) =>
+                              updateSectionSetting(sectionId, 'lineHeight', val)
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1 border-t pt-1">
+                          <div className="flex items-center justify-between">
+                            <label className="text-[10px] font-bold text-gray-400 uppercase">
+                              Font Size
+                            </label>
+                            <span className="text-[10px] font-medium">
+                              {sectionSettings[sectionId]?.fontSize || 10}px
+                            </span>
+                          </div>
+                          <Slider
+                            min={8}
+                            max={16}
+                            step={0.5}
+                            value={[sectionSettings[sectionId]?.fontSize || 10]}
+                            onValueChange={([val]) =>
+                              updateSectionSetting(sectionId, 'fontSize', val)
+                            }
+                          />
+                        </div>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
                   <Button
                     variant="secondary"
                     size="icon"
