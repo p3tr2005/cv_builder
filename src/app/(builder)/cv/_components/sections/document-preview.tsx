@@ -107,7 +107,6 @@ export default function DocumentPreview() {
                       </span>
                       <span className="font-bold">{exp.startDate}</span>
                     </div>
-                    {/* Render Link di Experience jika ada */}
                     <div className="flex items-center gap-1">
                       <p className="text-[10px] font-medium italic">{exp.position}</p>
                       {exp.link && (
@@ -272,7 +271,7 @@ export default function DocumentPreview() {
       });
 
       const canvas = await html2canvas(element, {
-        scale: 4,
+        scale: 3, // Cukup tajam, file size aman
         useCORS: true,
         backgroundColor: '#ffffff',
         logging: false,
@@ -283,13 +282,18 @@ export default function DocumentPreview() {
       const pdfHeight = pdf.internal.pageSize.getHeight();
 
       const htmlToPdfRatio = pdfWidth / rootRect.width;
-      const imgData = canvas.toDataURL('image/jpeg', 1.0);
-      const totalPdfHeight = (canvas.height * pdfWidth) / canvas.width;
+      const imgData = canvas.toDataURL('image/jpeg', 0.98);
+
+      // Gunakan Math.floor untuk menghindari sisa pixel mikroskopis
+      const totalPdfHeight = Math.floor((canvas.height * pdfWidth) / canvas.width);
 
       let heightLeft = totalPdfHeight;
       let position = 0;
 
-      while (heightLeft > 0) {
+      // Threshold 2mm biasanya aman untuk kompensasi pembulatan pixel
+      const marginErrorThreshold = 2;
+
+      while (heightLeft > marginErrorThreshold) {
         pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, totalPdfHeight, undefined, 'FAST');
 
         const pageStartY = -position / htmlToPdfRatio;
@@ -316,7 +320,8 @@ export default function DocumentPreview() {
 
         heightLeft -= pdfHeight;
         position -= pdfHeight;
-        if (heightLeft > 0) {
+
+        if (heightLeft > marginErrorThreshold) {
           pdf.addPage();
         }
       }
@@ -337,6 +342,7 @@ export default function DocumentPreview() {
 
   return (
     <div className="flex w-full flex-col items-center">
+      {/* Controls */}
       <div className="mb-4 flex w-full flex-wrap items-center justify-end gap-3 px-4">
         {isExporting && (
           <div className="text-primary flex animate-pulse items-center gap-2 text-xs font-bold">
@@ -404,6 +410,7 @@ export default function DocumentPreview() {
         </div>
       </div>
 
+      {/* Document Container */}
       <div
         className="flex w-full origin-top justify-center transition-transform duration-200"
         style={{ transform: `scale(${zoom / 100})` }}
@@ -414,7 +421,9 @@ export default function DocumentPreview() {
             padding: `${layout.topBottom}in ${layout.leftRight}in`,
             lineHeight: layout.lineHeight,
           }}
-          className="flex min-h-[29.7cm] w-[21cm] flex-col gap-5 bg-white text-justify text-black shadow-2xl"
+          // PENTING: min-h diganti ke h-fit agar tidak memaksa tinggi jika konten sedikit
+          // Ditambah min-h-[10cm] hanya agar preview tidak terlalu kecil saat kosong
+          className="flex h-fit min-h-[15cm] w-[21cm] flex-col gap-5 overflow-hidden bg-white text-justify text-black shadow-2xl"
         >
           {sectionOrder.map((sectionId) => {
             const content = renderSectionContent(sectionId);
