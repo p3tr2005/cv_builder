@@ -10,6 +10,8 @@ import { Separator } from '@/ui/components/separator';
 import { useCVStore } from '@/ui/store/use-cv-store';
 import { ChevronLeft, Download, Loader2, Share2, Sparkles } from 'lucide-react';
 
+import { DataTransfer } from './data-transfer';
+
 export default function HeaderEditor() {
   const { personalInfo } = useCVStore();
   const [isGenerating, setIsGenerating] = useState(false);
@@ -52,6 +54,8 @@ export default function HeaderEditor() {
           <Share2 className="h-4 w-4" />
           Share
         </Button>
+
+        <DataTransfer />
         <Button
           size="sm"
           className="gap-2 shadow-sm"

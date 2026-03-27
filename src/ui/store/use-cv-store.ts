@@ -57,6 +57,8 @@ interface CVState {
   setSkills: (skills: Partial<CVState['skills']>) => void;
   setEducation: (edu: Partial<CVState['education']>) => void;
 
+  setFullState: (state: Partial<CVState>) => void;
+
   addExperience: () => void;
   updateExperience: (id: string, data: Partial<Experience>) => void;
   removeExperience: (id: string) => void;
@@ -108,6 +110,14 @@ export const useCVStore = create<CVState>()(
           }
           return { sectionOrder: newOrder };
         }),
+
+      setFullState: (newState) =>
+        set((state) => ({
+          ...state,
+          ...newState,
+          // Pastikan ID tetap unik jika diperlukan,
+          // tapi biasanya kita ingin data yang persis sama.
+        })),
 
       setPersonalInfo: (info) =>
         set((state) => ({
