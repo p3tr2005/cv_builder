@@ -12,10 +12,20 @@ import {
   SelectValue,
 } from '@/ui/components/select';
 import { Slider } from '@/ui/components/slider';
+import { Switch } from '@/ui/components/switch';
 import { CVSection, useCVStore } from '@/ui/store/use-cv-store';
 import html2canvas from 'html2canvas-pro';
 import jsPDF from 'jspdf';
-import { ChevronDown, ChevronUp, Loader2, Settings2, Type, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+  Scissors,
+  Settings2,
+  Type,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 
 interface DocumentPreviewProps {
   template: string;
@@ -26,6 +36,8 @@ interface SectionSettings {
     font: string;
     lineHeight: number;
     fontSize: number;
+    forcePageBreak?: boolean;
+    marginTop?: number;
   };
 }
 
@@ -53,17 +65,15 @@ export default function DocumentPreview({ template }: DocumentPreviewProps) {
 
   const [sectionSettings, setSectionSettings] = useState<SectionSettings>({});
 
-  const updateSectionSetting = (
-    id: string,
-    key: 'font' | 'lineHeight' | 'fontSize',
-    value: any
-  ) => {
+  const updateSectionSetting = (id: string, key: keyof SectionSettings[string], value: any) => {
     setSectionSettings((prev) => ({
       ...prev,
       [id]: {
-        font: 'font-sans',
+        font: 'font-lexend',
         lineHeight: layout.lineHeight,
         fontSize: 10,
+        forcePageBreak: false,
+        marginTop: 0,
         ...prev[id],
         [key]: value,
       },
@@ -72,7 +82,7 @@ export default function DocumentPreview({ template }: DocumentPreviewProps) {
 
   const templateConfig = {
     'modern-ats': {
-      font: 'font-sans',
+      font: 'font-lexend',
       accentColor: 'border-black',
       nameSize: 'text-3xl',
       nameWeight: 'font-bold',
@@ -82,7 +92,7 @@ export default function DocumentPreview({ template }: DocumentPreviewProps) {
       bulletColor: 'bg-gray-700',
     },
     'professional-it': {
-      font: 'font-mono',
+      font: 'font-lexend',
       accentColor: 'border-blue-700',
       nameSize: 'text-2xl',
       nameWeight: 'font-extrabold',
@@ -92,7 +102,7 @@ export default function DocumentPreview({ template }: DocumentPreviewProps) {
       bulletColor: 'bg-blue-600',
     },
     'creative-minimal': {
-      font: 'font-serif',
+      font: 'font-lexend',
       accentColor: 'border-slate-300',
       nameSize: 'text-4xl',
       nameWeight: 'font-medium',
@@ -102,7 +112,7 @@ export default function DocumentPreview({ template }: DocumentPreviewProps) {
       bulletColor: 'bg-slate-400',
     },
   }[template] || {
-    font: 'font-sans',
+    font: 'font-lexend',
     accentColor: 'border-black',
     nameSize: 'text-3xl',
     nameWeight: 'font-bold',
@@ -157,6 +167,7 @@ export default function DocumentPreview({ template }: DocumentPreviewProps) {
 
         return (
           <header
+            suppressHydrationWarning
             className={`flex items-start gap-6 ${isImageVisible && imageConfig.position === 'left' ? 'flex-row-reverse' : 'flex-row'} ${currentFont}`}
             style={{ lineHeight: currentLineHeight }}
           >
@@ -596,13 +607,28 @@ export default function DocumentPreview({ template }: DocumentPreviewProps) {
         <div
           ref={documentRef}
           style={{ padding: `${layout.topBottom}in ${layout.leftRight}in` }}
-          className={`flex h-fit min-h-[29.7cm] w-[21cm] flex-col ${templateConfig.containerGap} overflow-hidden bg-white text-justify text-black shadow-2xl`}
+          className={`flex h-fit min-h-[29.7cm] w-[21cm] flex-col ${templateConfig.containerGap} relative overflow-hidden bg-white text-justify text-black shadow-2xl`}
         >
           {sectionOrder.map((sectionId) => {
             const content = renderSectionContent(sectionId);
             if (!content) return null;
+            const settings = sectionSettings[sectionId];
+
             return (
-              <div key={sectionId} className="group relative">
+              <div
+                key={sectionId}
+                className={`group relative ${settings?.forcePageBreak ? 'pt-16' : ''}`}
+                style={{ marginTop: settings?.marginTop ? `${settings.marginTop}px` : '0px' }}
+              >
+                {/* Visual Indicator for Page Break */}
+                {settings?.forcePageBreak && (
+                  <div className="absolute top-8 left-0 flex w-full items-center justify-center border-t-2 border-dashed border-gray-200 print:hidden">
+                    <span className="flex items-center gap-1 bg-white px-2 text-[8px] font-bold tracking-widest text-gray-400 uppercase">
+                      <Scissors className="h-2 w-2" /> Page Break
+                    </span>
+                  </div>
+                )}
+
                 <div className="absolute top-0 -left-12 z-10 flex flex-col gap-1 opacity-0 transition-opacity group-hover:opacity-100 print:hidden">
                   <Button
                     variant="secondary"
@@ -629,64 +655,87 @@ export default function DocumentPreview({ template }: DocumentPreviewProps) {
                             Font Family
                           </label>
                           <Select
-                            value={sectionSettings[sectionId]?.font || templateConfig.font}
+                            value={settings?.font || templateConfig.font}
                             onValueChange={(val) => updateSectionSetting(sectionId, 'font', val)}
                           >
                             <SelectTrigger className="h-7 text-[10px]">
                               <SelectValue placeholder="Select font" />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="font-sans" className="text-[10px]">
-                                Sans Serif
-                              </SelectItem>
-                              <SelectItem value="font-serif" className="text-[10px]">
-                                Serif
-                              </SelectItem>
-                              <SelectItem value="font-mono" className="text-[10px]">
-                                Monospace
+                              <SelectItem value="font-lexend" className="text-[10px]">
+                                Lexend
                               </SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <label className="text-[10px] font-bold text-gray-400 uppercase">
-                              Line Height
-                            </label>
-                            <span className="text-[10px] font-medium">
-                              {(
-                                sectionSettings[sectionId]?.lineHeight || layout.lineHeight
-                              ).toFixed(2)}
-                            </span>
-                          </div>
-                          <Slider
-                            min={1}
-                            max={2}
-                            step={0.05}
-                            value={[sectionSettings[sectionId]?.lineHeight || layout.lineHeight]}
-                            onValueChange={([val]) =>
-                              updateSectionSetting(sectionId, 'lineHeight', val)
-                            }
-                          />
-                        </div>
                         <div className="space-y-1 border-t pt-1">
                           <div className="flex items-center justify-between">
                             <label className="text-[10px] font-bold text-gray-400 uppercase">
-                              Font Size
+                              Typography
                             </label>
-                            <span className="text-[10px] font-medium">
-                              {sectionSettings[sectionId]?.fontSize || 10}px
-                            </span>
                           </div>
-                          <Slider
-                            min={8}
-                            max={16}
-                            step={0.5}
-                            value={[sectionSettings[sectionId]?.fontSize || 10]}
-                            onValueChange={([val]) =>
-                              updateSectionSetting(sectionId, 'fontSize', val)
-                            }
-                          />
+                          <div className="space-y-2">
+                            <div className="flex flex-col gap-1">
+                              <div className="flex justify-between">
+                                <span className="text-[9px]">Size</span>
+                                <span className="text-[9px]">{settings?.fontSize || 10}px</span>
+                              </div>
+                              <Slider
+                                min={8}
+                                max={16}
+                                step={0.5}
+                                value={[settings?.fontSize || 10]}
+                                onValueChange={([val]) =>
+                                  updateSectionSetting(sectionId, 'fontSize', val)
+                                }
+                              />
+                            </div>
+                            <div className="flex flex-col gap-1">
+                              <div className="flex justify-between">
+                                <span className="text-[9px]">Line Height</span>
+                                <span className="text-[9px]">
+                                  {(settings?.lineHeight || layout.lineHeight).toFixed(2)}
+                                </span>
+                              </div>
+                              <Slider
+                                min={1}
+                                max={2}
+                                step={0.05}
+                                value={[settings?.lineHeight || layout.lineHeight]}
+                                onValueChange={([val]) =>
+                                  updateSectionSetting(sectionId, 'lineHeight', val)
+                                }
+                              />
+                            </div>
+                          </div>
+                        </div>
+                        <div className="space-y-2 border-t pt-2">
+                          <div className="flex items-center justify-between">
+                            <label className="text-[10px] font-bold text-gray-400 uppercase">
+                              Page Break
+                            </label>
+                            <Switch
+                              checked={settings?.forcePageBreak || false}
+                              onCheckedChange={(val) =>
+                                updateSectionSetting(sectionId, 'forcePageBreak', val)
+                              }
+                            />
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <div className="flex justify-between">
+                              <span className="text-[9px]">Add Space Above</span>
+                              <span className="text-[9px]">{settings?.marginTop || 0}px</span>
+                            </div>
+                            <Slider
+                              min={0}
+                              max={300}
+                              step={10}
+                              value={[settings?.marginTop || 0]}
+                              onValueChange={([val]) =>
+                                updateSectionSetting(sectionId, 'marginTop', val)
+                              }
+                            />
+                          </div>
                         </div>
                       </div>
                     </PopoverContent>
