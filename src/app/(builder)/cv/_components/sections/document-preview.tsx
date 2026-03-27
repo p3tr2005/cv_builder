@@ -19,6 +19,7 @@ export default function DocumentPreview() {
     sectionOrder,
     reorderSection,
   } = useCVStore();
+
   const [zoom, setZoom] = useState(100);
   const [isExporting, setIsExporting] = useState(false);
   const documentRef = useRef<HTMLDivElement>(null);
@@ -46,58 +47,89 @@ export default function DocumentPreview() {
   };
 
   const renderSectionContent = (id: CVSection) => {
-    // 1. Check Standard Sections
+    // Safety check: Pastikan personalInfo tersedia
+    if (!personalInfo) return null;
+
     switch (id) {
-      case 'personal':
+      case 'personal': {
+        const profileImage = personalInfo.profileImage;
+        // Gunakan default value jika imageConfig undefined (Fix error kamu)
+        const imageConfig = personalInfo.imageConfig || {
+          enabled: false,
+          size: 80,
+          position: 'right',
+          grayscale: false,
+        };
+
+        const isImageVisible = imageConfig.enabled && profileImage;
+
         return (
-          <header className="space-y-1">
-            <h1 className="text-3xl leading-none font-bold tracking-tight text-gray-900 uppercase">
-              {personalInfo.fullName || 'YOUR NAME'}
-            </h1>
-            <div className="flex flex-wrap items-center gap-x-1.5 text-[10px] leading-tight font-medium text-gray-600">
-              <span>{personalInfo.email}</span>
-              {personalInfo.phone && (
-                <>
-                  <span className="text-gray-300">|</span>
-                  <span
-                    data-link={`wa:${personalInfo.phone}`}
-                    className="cursor-pointer hover:underline"
-                  >
-                    {personalInfo.phone}
-                  </span>
-                </>
-              )}
-              {personalInfo.links.linkedin && (
-                <>
-                  <span className="text-gray-300">|</span>
-                  <span
-                    data-link={`linkedin.com/in/${personalInfo.links.linkedin}`}
-                    className="cursor-pointer hover:underline"
-                  >
-                    linkedin.com/in/{personalInfo.links.linkedin}
-                  </span>
-                </>
-              )}
-              {personalInfo.links.github && (
-                <>
-                  <span className="text-gray-300">|</span>
-                  <span
-                    data-link={`github.com/${personalInfo.links.github}`}
-                    className="cursor-pointer hover:underline"
-                  >
-                    github.com/
-                    {personalInfo.links.github.replace(/https?:\/\/(www\.)?github\.com\//, '')}
-                  </span>
-                </>
+          <header
+            className={`flex items-start gap-6 ${isImageVisible && imageConfig.position === 'left' ? 'flex-row-reverse' : 'flex-row'}`}
+          >
+            <div className="flex-1 space-y-1">
+              <h1 className="text-3xl leading-none font-bold tracking-tight text-gray-900 uppercase">
+                {personalInfo.fullName || 'YOUR NAME'}
+              </h1>
+              <div className="flex flex-wrap items-center gap-x-1.5 text-[10px] leading-tight font-medium text-gray-600">
+                <span>{personalInfo.email}</span>
+                {personalInfo.phone && (
+                  <>
+                    <span className="text-gray-300">|</span>
+                    <span
+                      data-link={`wa:${personalInfo.phone}`}
+                      className="cursor-pointer hover:underline"
+                    >
+                      {personalInfo.phone}
+                    </span>
+                  </>
+                )}
+                {personalInfo.links?.linkedin && (
+                  <>
+                    <span className="text-gray-300">|</span>
+                    <span
+                      data-link={`linkedin.com/in/${personalInfo.links.linkedin}`}
+                      className="cursor-pointer hover:underline"
+                    >
+                      linkedin.com/in/{personalInfo.links.linkedin}
+                    </span>
+                  </>
+                )}
+                {personalInfo.links?.github && (
+                  <>
+                    <span className="text-gray-300">|</span>
+                    <span
+                      data-link={`github.com/${personalInfo.links.github}`}
+                      className="cursor-pointer hover:underline"
+                    >
+                      github.com/
+                      {personalInfo.links.github.replace(/https?:\/\/(www\.)?github\.com\//, '')}
+                    </span>
+                  </>
+                )}
+              </div>
+              {personalInfo.summary && (
+                <p className="pt-2 text-justify text-[10px] font-normal whitespace-pre-line text-gray-800">
+                  {personalInfo.summary}
+                </p>
               )}
             </div>
-            {personalInfo.summary && (
-              <p className="pt-2 text-justify text-[10px] whitespace-pre-line text-gray-800">
-                {personalInfo.summary}
-              </p>
+
+            {isImageVisible && (
+              <div
+                className="shrink-0 overflow-hidden rounded-sm border border-gray-100 bg-gray-50 shadow-sm"
+                style={{ width: `${imageConfig.size}px`, height: `${imageConfig.size * 1.25}px` }}
+              >
+                <img
+                  src={profileImage}
+                  className={`h-full w-full object-cover ${imageConfig.grayscale ? 'grayscale' : ''}`}
+                  alt="Profile"
+                />
+              </div>
             )}
           </header>
         );
+      }
 
       case 'experience':
         return (
@@ -123,7 +155,7 @@ export default function DocumentPreview() {
                           <span className="text-[10px] text-gray-300">/</span>
                           <span
                             data-link={exp.link}
-                            className="cursor-pointer text-[9px] font-bold not-italic underline hover:text-blue-600"
+                            className="cursor-pointer text-[9px] font-bold underline hover:text-blue-600"
                           >
                             Project Link
                           </span>
@@ -159,7 +191,7 @@ export default function DocumentPreview() {
                           <span className="mx-1 font-normal text-gray-400">|</span>
                           <span
                             data-link={proj.link}
-                            className="cursor-pointer font-bold not-italic underline hover:text-blue-600"
+                            className="cursor-pointer font-bold underline hover:text-blue-600"
                           >
                             Project Link
                           </span>
@@ -254,34 +286,28 @@ export default function DocumentPreview() {
             </section>
           )
         );
-    }
 
-    // 2. Check Custom Sections
-    const custom = customSections.find((s) => s.id === id);
-    if (custom) {
-      return (
-        <section className="space-y-2">
-          <h2 className="border-b-2 border-black pb-0.5 text-sm font-bold uppercase">
-            {custom.title || 'NEW SECTION'}
-          </h2>
-          <ul className="mt-1 flex flex-col gap-1">{renderBullets(custom.content)}</ul>
-        </section>
-      );
+      default:
+        const custom = customSections.find((s) => s.id === id);
+        return (
+          custom && (
+            <section className="space-y-2">
+              <h2 className="border-b-2 border-black pb-0.5 text-sm font-bold uppercase">
+                {custom.title || 'NEW SECTION'}
+              </h2>
+              <ul className="mt-1 flex flex-col gap-1">{renderBullets(custom.content)}</ul>
+            </section>
+          )
+        );
     }
-
-    return null;
   };
 
-  // PDF Download logic tetap sama...
   const downloadPDF = async () => {
     if (!documentRef.current || isExporting) return;
     setIsExporting(true);
-
     try {
       const element = documentRef.current;
       const rootRect = element.getBoundingClientRect();
-
-      // Ambil data link untuk dipetakan ke PDF
       const linkElements = element.querySelectorAll('[data-link]');
       const linkData = Array.from(linkElements).map((el) => {
         const rect = el.getBoundingClientRect();
@@ -295,41 +321,26 @@ export default function DocumentPreview() {
       });
 
       const canvas = await html2canvas(element, {
-        scale: 3,
+        scale: 4,
         useCORS: true,
         backgroundColor: '#ffffff',
         logging: false,
       });
-
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = pdf.internal.pageSize.getHeight();
-
-      // Hitung rasio
       const htmlToPdfRatio = pdfWidth / rootRect.width;
       const imgData = canvas.toDataURL('image/jpeg', 0.95);
-
-      // Definisikan margin "aman" di dalam PDF (dalam mm)
-      // Kita ambil dari layout.topBottom yang dikonversi ke mm (1 inch = 25.4mm)
       const marginMM = layout.topBottom * 25.4;
-      const effectivePageHeight = pdfHeight - marginMM * 2; // Area konten murni
-
+      const effectivePageHeight = pdfHeight - marginMM * 2;
       const totalContentHeightInPDF = (canvas.height * pdfWidth) / canvas.width;
 
       let heightLeft = totalContentHeightInPDF;
-      let sourceY = 0; // Posisi y di sumber gambar
+      let sourceY = 0;
       let pageNumber = 1;
 
       while (heightLeft > 0) {
-        // Jika bukan halaman pertama, tambahkan halaman baru
         if (pageNumber > 1) pdf.addPage();
-
-        // Tambahkan gambar dengan teknik "clipping" manual via parameter
-        // addImage(data, format, x, y, w, h, alias, compression, rotation)
-        // Namun karena jsPDF addImage terbatas, kita gunakan koordinat Y negatif
-        // dan area putih untuk menutupi margin.
-
-        // Kita geser gambar ke atas (sourceY) dan tambahkan offset marginMM
         pdf.addImage(
           imgData,
           'JPEG',
@@ -340,14 +351,10 @@ export default function DocumentPreview() {
           undefined,
           'FAST'
         );
-
-        // Trik: Tambahkan rectangle putih di atas dan bawah untuk "masking" margin
-        // Ini memastikan margin top/bottom benar-benar bersih dari potongan text
         pdf.setFillColor(255, 255, 255);
-        pdf.rect(0, 0, pdfWidth, marginMM, 'F'); // Mask Atas
-        pdf.rect(0, pdfHeight - marginMM, pdfWidth, marginMM, 'F'); // Mask Bawah
+        pdf.rect(0, 0, pdfWidth, marginMM, 'F');
+        pdf.rect(0, pdfHeight - marginMM, pdfWidth, marginMM, 'F');
 
-        // Mapping Link
         const pageStartY = sourceY / htmlToPdfRatio;
         const pageEndY = (sourceY + effectivePageHeight) / htmlToPdfRatio;
 
@@ -357,10 +364,7 @@ export default function DocumentPreview() {
             if (finalUrl.startsWith('wa:'))
               finalUrl = `https://wa.me/${finalUrl.replace(/\D/g, '')}`;
             else if (!finalUrl.startsWith('http')) finalUrl = `https://${finalUrl}`;
-
-            // Hitung posisi link relatif terhadap halaman saat ini
             const relativeYInPdf = link.y * htmlToPdfRatio - sourceY + marginMM;
-
             pdf.link(
               link.x * htmlToPdfRatio,
               relativeYInPdf,
@@ -370,15 +374,13 @@ export default function DocumentPreview() {
             );
           }
         });
-
         sourceY += effectivePageHeight;
         heightLeft -= effectivePageHeight;
         pageNumber++;
       }
-
       pdf.save(`${personalInfo.fullName || 'CV'}_Resume.pdf`);
-    } catch (error) {
-      console.error('PDF Error:', error);
+    } catch (e) {
+      console.error(e);
     } finally {
       setIsExporting(false);
     }
@@ -437,7 +439,6 @@ export default function DocumentPreview() {
             />
           </div>
         </div>
-
         <div className="bg-background flex items-center rounded-md border px-1 shadow-sm">
           <Button
             variant="ghost"
@@ -469,7 +470,7 @@ export default function DocumentPreview() {
             padding: `${layout.topBottom}in ${layout.leftRight}in`,
             lineHeight: layout.lineHeight,
           }}
-          className="flex h-fit min-h-[15cm] w-[21cm] flex-col gap-5 overflow-hidden bg-white text-justify text-black shadow-2xl"
+          className="flex h-fit min-h-[29.7cm] w-[21cm] flex-col gap-5 overflow-hidden bg-white text-justify text-black shadow-2xl"
         >
           {sectionOrder.map((sectionId) => {
             const content = renderSectionContent(sectionId);

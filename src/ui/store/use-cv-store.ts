@@ -38,6 +38,13 @@ interface CVState {
     courses: string;
     interests: string;
     links: { github: string; linkedin: string };
+    profileImage?: string;
+    imageConfig: {
+      enabled: boolean;
+      size: number;
+      position: 'left' | 'right';
+      grayscale: boolean;
+    };
   };
   experiences: Experience[];
   projects: Project[];
@@ -51,25 +58,21 @@ interface CVState {
   };
   customSections: CustomSection[];
 
-  // Actions
   reorderSection: (section: CVSection, direction: 'up' | 'down') => void;
   setPersonalInfo: (info: Partial<CVState['personalInfo']>) => void;
+  setProfileImage: (base64?: string) => void;
+  setImageConfig: (config: Partial<CVState['personalInfo']['imageConfig']>) => void;
   setSkills: (skills: Partial<CVState['skills']>) => void;
   setEducation: (edu: Partial<CVState['education']>) => void;
-
   setFullState: (state: Partial<CVState>) => void;
-
   addExperience: () => void;
   updateExperience: (id: string, data: Partial<Experience>) => void;
   removeExperience: (id: string) => void;
   reorderExperience: (id: string, direction: 'up' | 'down') => void;
-
   addProject: () => void;
   updateProject: (id: string, data: Partial<Project>) => void;
   removeProject: (id: string) => void;
   reorderProject: (id: string, direction: 'up' | 'down') => void;
-
-  // Custom Section Actions
   addCustomSection: () => void;
   updateCustomSection: (id: string, data: Partial<CustomSection>) => void;
   removeCustomSection: (id: string) => void;
@@ -87,6 +90,12 @@ export const useCVStore = create<CVState>()(
         courses: '',
         interests: '',
         links: { github: '', linkedin: '' },
+        imageConfig: {
+          enabled: false,
+          size: 80,
+          position: 'right',
+          grayscale: false,
+        },
       },
       experiences: [],
       projects: [],
@@ -111,13 +120,7 @@ export const useCVStore = create<CVState>()(
           return { sectionOrder: newOrder };
         }),
 
-      setFullState: (newState) =>
-        set((state) => ({
-          ...state,
-          ...newState,
-          // Pastikan ID tetap unik jika diperlukan,
-          // tapi biasanya kita ingin data yang persis sama.
-        })),
+      setFullState: (newState) => set((state) => ({ ...state, ...newState })),
 
       setPersonalInfo: (info) =>
         set((state) => ({
@@ -125,8 +128,34 @@ export const useCVStore = create<CVState>()(
             ...state.personalInfo,
             ...info,
             links: {
-              ...state.personalInfo.links,
+              ...state.personalInfo?.links,
               ...(info.links || {}),
+            },
+            // Pastikan imageConfig tidak hilang saat update personal info
+            imageConfig: {
+              ...state.personalInfo?.imageConfig,
+              ...(info.imageConfig || {}),
+            },
+          },
+        })),
+
+      setProfileImage: (base64) =>
+        set((state) => ({
+          personalInfo: { ...state.personalInfo, profileImage: base64 },
+        })),
+
+      setImageConfig: (config) =>
+        set((state) => ({
+          personalInfo: {
+            ...state.personalInfo,
+            imageConfig: {
+              ...(state.personalInfo?.imageConfig || {
+                enabled: false,
+                size: 80,
+                position: 'right',
+                grayscale: false,
+              }),
+              ...config,
             },
           },
         })),
@@ -194,7 +223,6 @@ export const useCVStore = create<CVState>()(
           return { projects: newProjs };
         }),
 
-      // Custom Section Logic
       addCustomSection: () =>
         set((state) => {
           const id = `custom-${crypto.randomUUID()}`;

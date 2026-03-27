@@ -1,9 +1,13 @@
 'use client';
 
+import { ChangeEvent } from 'react';
+
 import { Button } from '@/ui/components/button';
 import { Input } from '@/ui/components/input';
 import { Label } from '@/ui/components/label';
 import { Separator } from '@/ui/components/separator';
+import { Slider } from '@/ui/components/slider';
+import { Switch } from '@/ui/components/switch';
 import { Textarea } from '@/ui/components/textarea';
 import { useCVStore } from '@/ui/store/use-cv-store';
 import {
@@ -12,15 +16,19 @@ import {
   ChevronUp,
   FolderGit2,
   Globe,
+  Image as ImageIcon,
   Plus,
   Settings,
   Trash2,
+  User,
 } from 'lucide-react';
 
 export function CVForm() {
   const {
     personalInfo,
     setPersonalInfo,
+    setProfileImage,
+    setImageConfig,
     experiences,
     addExperience,
     updateExperience,
@@ -41,8 +49,132 @@ export function CVForm() {
     removeCustomSection,
   } = useCVStore();
 
+  // Helper untuk handle image upload ke Base64
+  const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setProfileImage(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-2xl space-y-12 pb-24">
+      {/* 0. Photo Configuration */}
+      <section className="bg-muted/30 space-y-4 rounded-xl border border-dashed p-6">
+        <h3 className="text-primary flex items-center gap-2 text-lg font-bold">
+          <ImageIcon className="h-5 w-5" /> Profile Photo
+        </h3>
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="space-y-3">
+            <Label className="text-[10px] font-bold uppercase">Upload Photo</Label>
+            <div className="flex items-center gap-4">
+              {personalInfo.profileImage ? (
+                <div className="bg-background relative h-16 w-16 overflow-hidden rounded-md border">
+                  <img
+                    src={personalInfo.profileImage}
+                    className="h-full w-full object-cover"
+                    alt="Preview"
+                  />
+                  <button
+                    onClick={() => setProfileImage(undefined)}
+                    className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity hover:opacity-100"
+                  >
+                    <Trash2 className="h-4 w-4 text-white" />
+                  </button>
+                </div>
+              ) : (
+                <div className="bg-background flex h-16 w-16 items-center justify-center rounded-md border border-dashed">
+                  <User className="text-muted-foreground h-6 w-6" />
+                </div>
+              )}
+              <Input
+                type="file"
+                accept="image/*"
+                onChange={handleImageChange}
+                className="text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <Label
+                className="cursor-pointer text-[10px] font-bold uppercase"
+                htmlFor="photo-toggle"
+              >
+                Show Photo on CV
+              </Label>
+              <Switch
+                id="photo-toggle"
+                checked={personalInfo.imageConfig?.enabled || false}
+                onCheckedChange={(val) => setImageConfig({ enabled: val })}
+              />
+            </div>
+
+            <div className="flex items-center justify-between">
+              <Label
+                className="cursor-pointer text-[10px] font-bold uppercase"
+                htmlFor="grayscale-toggle"
+              >
+                Grayscale Filter
+              </Label>
+              <Switch
+                id="grayscale-toggle"
+                checked={personalInfo.imageConfig?.grayscale || false}
+                onCheckedChange={(val) => setImageConfig({ grayscale: val })}
+              />
+            </div>
+          </div>
+
+          {personalInfo.imageConfig?.enabled && (
+            <>
+              <div className="space-y-3">
+                <div className="flex justify-between">
+                  <Label className="text-[10px] font-bold uppercase">Photo Size</Label>
+                  <span className="font-mono text-[10px]">{personalInfo.imageConfig.size}px</span>
+                </div>
+                <Slider
+                  value={[personalInfo.imageConfig.size]}
+                  min={60}
+                  max={120}
+                  step={5}
+                  onValueChange={([val]) => setImageConfig({ size: val })}
+                />
+              </div>
+
+              <div className="space-y-3">
+                <Label className="text-[10px] font-bold uppercase">Photo Position</Label>
+                <div className="flex gap-2">
+                  <Button
+                    variant={personalInfo.imageConfig.position === 'left' ? 'default' : 'outline'}
+                    size="sm"
+                    className="h-8 flex-1 text-[10px]"
+                    onClick={() => setImageConfig({ position: 'left' })}
+                  >
+                    LEFT
+                  </Button>
+                  <Button
+                    variant={personalInfo.imageConfig.position === 'right' ? 'default' : 'outline'}
+                    size="sm"
+                    className="h-8 flex-1 text-[10px]"
+                    onClick={() => setImageConfig({ position: 'right' })}
+                  >
+                    RIGHT
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      <Separator />
+
       {/* 1. Contact & Summary */}
       <section className="space-y-4">
         <h3 className="text-primary flex items-center gap-2 text-lg font-bold">
@@ -74,7 +206,7 @@ export function CVForm() {
           <div className="space-y-1">
             <Label className="text-[10px] font-bold uppercase">LinkedIn</Label>
             <Input
-              value={personalInfo.links.linkedin}
+              value={personalInfo.links?.linkedin || ''}
               onChange={(e) =>
                 setPersonalInfo({ links: { ...personalInfo.links, linkedin: e.target.value } })
               }
@@ -83,7 +215,7 @@ export function CVForm() {
           <div className="col-span-full space-y-1">
             <Label className="text-[10px] font-bold uppercase">Github</Label>
             <Input
-              value={personalInfo.links.github}
+              value={personalInfo.links?.github || ''}
               onChange={(e) =>
                 setPersonalInfo({ links: { ...personalInfo.links, github: e.target.value } })
               }
