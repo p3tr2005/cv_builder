@@ -6,16 +6,7 @@ import { Button } from '@/ui/components/button';
 import { CVSection, useCVStore } from '@/ui/store/use-cv-store';
 import html2canvas from 'html2canvas-pro';
 import jsPDF from 'jspdf';
-import {
-  AlignLeft,
-  ArrowLeftRight,
-  ChevronDown,
-  ChevronUp,
-  Loader2,
-  Settings2,
-  ZoomIn,
-  ZoomOut,
-} from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2, Settings2, ZoomIn, ZoomOut } from 'lucide-react';
 
 export default function DocumentPreview() {
   const { personalInfo, experiences, education, projects, skills, sectionOrder, reorderSection } =
@@ -116,7 +107,21 @@ export default function DocumentPreview() {
                       </span>
                       <span className="font-bold">{exp.startDate}</span>
                     </div>
-                    <p className="text-[10px] font-medium italic">{exp.position}</p>
+                    {/* Render Link di Experience jika ada */}
+                    <div className="flex items-center gap-1">
+                      <p className="text-[10px] font-medium italic">{exp.position}</p>
+                      {exp.link && (
+                        <>
+                          <span className="text-[10px] text-gray-300">/</span>
+                          <span
+                            data-link={exp.link}
+                            className="cursor-pointer text-[9px] font-bold not-italic underline hover:text-blue-600"
+                          >
+                            Project Link
+                          </span>
+                        </>
+                      )}
+                    </div>
                     <ul className="mt-1 flex flex-col gap-1">{renderBullets(exp.description)}</ul>
                   </div>
                 ))}
@@ -139,9 +144,19 @@ export default function DocumentPreview() {
                       <span className="font-bold">{proj.name}</span>
                       <span className="font-bold">{proj.startDate}</span>
                     </div>
-                    <p data-link={proj.link} className="text-[10px] font-medium italic">
+                    <p className="text-[10px] font-medium italic">
                       {proj.role}
-                      {proj.link && ` | ${proj.link}`}
+                      {proj.link && (
+                        <>
+                          <span className="mx-1 font-normal text-gray-400">|</span>
+                          <span
+                            data-link={proj.link}
+                            className="cursor-pointer font-bold not-italic underline hover:text-blue-600"
+                          >
+                            Project Link
+                          </span>
+                        </>
+                      )}
                     </p>
                     <ul className="mt-1 flex flex-col gap-1">{renderBullets(proj.description)}</ul>
                   </div>
@@ -201,7 +216,25 @@ export default function DocumentPreview() {
                 {personalInfo.courses && (
                   <p>
                     <span className="font-bold">Courses:</span>{' '}
-                    {personalInfo.courses.replace(/\n/g, ', ')}
+                    {personalInfo.courses.split('\n').map((course, idx, arr) => {
+                      const urlMatch = course.match(/(https?:\/\/[^\s]+)/g);
+                      const cleanName = course.replace(/(https?:\/\/[^\s]+)/g, '').trim();
+                      return (
+                        <span key={idx}>
+                          {urlMatch ? (
+                            <span
+                              data-link={urlMatch[0]}
+                              className="cursor-pointer text-blue-800 hover:underline"
+                            >
+                              {cleanName || urlMatch[0]}
+                            </span>
+                          ) : (
+                            course
+                          )}
+                          {idx < arr.length - 1 ? ', ' : ''}
+                        </span>
+                      );
+                    })}
                   </p>
                 )}
                 {personalInfo.interests && (
@@ -224,23 +257,22 @@ export default function DocumentPreview() {
 
     try {
       const element = documentRef.current;
-      const linkElements = element.querySelectorAll('[data-link]');
-      const linkData: { url: string; x: number; y: number; w: number; h: number }[] = [];
       const rootRect = element.getBoundingClientRect();
+      const linkElements = element.querySelectorAll('[data-link]');
 
-      linkElements.forEach((el) => {
+      const linkData = Array.from(linkElements).map((el) => {
         const rect = el.getBoundingClientRect();
-        linkData.push({
+        return {
           url: el.getAttribute('data-link') || '',
           x: rect.left - rootRect.left,
           y: rect.top - rootRect.top,
           w: rect.width,
           h: rect.height,
-        });
+        };
       });
 
       const canvas = await html2canvas(element, {
-        scale: 3,
+        scale: 4,
         useCORS: true,
         backgroundColor: '#ffffff',
         logging: false,
@@ -249,67 +281,32 @@ export default function DocumentPreview() {
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = pdf.internal.pageSize.getHeight();
-      const marginMM = layout.topBottom * 25.4;
-      const effectivePageHeight = pdfHeight - marginMM * 2;
-      const scaleFactor = canvas.width / pdfWidth;
+
       const htmlToPdfRatio = pdfWidth / rootRect.width;
+      const imgData = canvas.toDataURL('image/jpeg', 1.0);
+      const totalPdfHeight = (canvas.height * pdfWidth) / canvas.width;
 
-      let heightLeftPixels = canvas.height;
-      let sY = 0;
-      let isFirstPage = true;
+      let heightLeft = totalPdfHeight;
+      let position = 0;
 
-      while (heightLeftPixels > 0) {
-        const currentMarginTop = isFirstPage ? 0 : marginMM;
-        const currentEffectivePixelHeight = isFirstPage
-          ? (pdfHeight - marginMM) * scaleFactor
-          : effectivePageHeight * scaleFactor;
-        const currentPixelHeight = Math.min(heightLeftPixels, currentEffectivePixelHeight);
+      while (heightLeft > 0) {
+        pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, totalPdfHeight, undefined, 'FAST');
 
-        const pageCanvas = document.createElement('canvas');
-        pageCanvas.width = canvas.width;
-        pageCanvas.height = currentPixelHeight;
-        const pageCtx = pageCanvas.getContext('2d');
-        if (pageCtx) {
-          pageCtx.drawImage(
-            canvas,
-            0,
-            sY,
-            canvas.width,
-            currentPixelHeight,
-            0,
-            0,
-            canvas.width,
-            currentPixelHeight
-          );
-        }
-
-        const imgData = pageCanvas.toDataURL('image/jpeg', 0.95);
-        pdf.addImage(
-          imgData,
-          'JPEG',
-          0,
-          currentMarginTop,
-          pdfWidth,
-          pageCanvas.height / scaleFactor,
-          undefined,
-          'FAST'
-        );
-
-        const pageStartYHtml = sY / scaleFactor;
-        const pageEndYHtml = (sY + currentPixelHeight) / scaleFactor;
+        const pageStartY = -position / htmlToPdfRatio;
+        const pageEndY = pageStartY + pdfHeight / htmlToPdfRatio;
 
         linkData.forEach((link) => {
-          if (link.y >= pageStartYHtml && link.y < pageEndYHtml) {
-            const relativeYInPdf = (link.y - pageStartYHtml) * htmlToPdfRatio + currentMarginTop;
+          if (link.y >= pageStartY && link.y < pageEndY) {
             let finalUrl = link.url;
             if (finalUrl.startsWith('wa:')) {
               finalUrl = `https://wa.me/${finalUrl.replace(/\D/g, '')}`;
             } else if (!finalUrl.startsWith('http')) {
               finalUrl = `https://${finalUrl}`;
             }
+
             pdf.link(
               link.x * htmlToPdfRatio,
-              relativeYInPdf,
+              link.y * htmlToPdfRatio + position,
               link.w * htmlToPdfRatio,
               link.h * htmlToPdfRatio,
               { url: finalUrl }
@@ -317,10 +314,11 @@ export default function DocumentPreview() {
           }
         });
 
-        heightLeftPixels -= currentPixelHeight;
-        sY += currentPixelHeight;
-        isFirstPage = false;
-        if (heightLeftPixels > 0) pdf.addPage();
+        heightLeft -= pdfHeight;
+        position -= pdfHeight;
+        if (heightLeft > 0) {
+          pdf.addPage();
+        }
       }
 
       pdf.save(`${personalInfo.fullName || 'CV'}_Resume.pdf`);
@@ -423,7 +421,6 @@ export default function DocumentPreview() {
             if (!content) return null;
             return (
               <div key={sectionId} className="group relative">
-                {/* Floating controls for ordering */}
                 <div className="absolute top-0 -left-10 flex flex-col gap-1 opacity-0 transition-opacity group-hover:opacity-100 print:hidden">
                   <Button
                     variant="secondary"

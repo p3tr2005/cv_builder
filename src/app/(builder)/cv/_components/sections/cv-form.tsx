@@ -16,6 +16,7 @@ import {
   Globe,
   GraduationCap,
   Heart,
+  Link as LinkIcon, // Tambahkan icon link
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -38,8 +39,6 @@ export function CVForm() {
     setEducation,
     skills,
     setSkills,
-    // Pastikan fungsi-fungsi ini ada di store kamu
-    // Jika belum ada, sesuaikan dengan struktur setPersonalInfo atau setSkills
   } = useCVStore();
 
   return (
@@ -178,6 +177,14 @@ export function CVForm() {
                   value={exp.startDate}
                   onChange={(e) => updateExperience(exp.id, { startDate: e.target.value })}
                 />
+                {/* Input Link Baru di bagian Experience */}
+                <div className="col-span-full">
+                  <Input
+                    placeholder="Link (e.g. Company Website or Project Link)"
+                    value={exp.link || ''}
+                    onChange={(e) => updateExperience(exp.id, { link: e.target.value })}
+                  />
+                </div>
               </div>
               <Textarea
                 placeholder="Job Desc (one per line)"
@@ -292,7 +299,6 @@ export function CVForm() {
               onChange={(e) => setEducation({ gpa: e.target.value })}
             />
           </div>
-          {/* Tambahan Relevant Subjects */}
           <div className="space-y-1">
             <Label className="text-xs">Relevant Subjects (Optional)</Label>
             <Input
@@ -308,7 +314,6 @@ export function CVForm() {
 
       {/* 5. Skills, Courses, & Interests */}
       <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-        {/* Skills */}
         <section className="space-y-4">
           <h3 className="text-primary flex items-center gap-2 text-lg font-bold">
             <Code2 className="h-5 w-5" /> Skills
@@ -333,7 +338,6 @@ export function CVForm() {
           </div>
         </section>
 
-        {/* Courses & Interests */}
         <section className="space-y-6">
           <div className="space-y-4">
             <h3 className="text-primary flex items-center gap-2 text-lg font-bold">

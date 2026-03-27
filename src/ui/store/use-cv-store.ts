@@ -8,6 +8,7 @@ export interface Experience {
   company: string;
   position: string;
   location: string;
+  link?: string;
   startDate: string;
   description: string;
 }
