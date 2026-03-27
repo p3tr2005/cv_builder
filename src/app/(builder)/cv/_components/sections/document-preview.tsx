@@ -9,8 +9,16 @@ import jsPDF from 'jspdf';
 import { ChevronDown, ChevronUp, Loader2, Settings2, ZoomIn, ZoomOut } from 'lucide-react';
 
 export default function DocumentPreview() {
-  const { personalInfo, experiences, education, projects, skills, sectionOrder, reorderSection } =
-    useCVStore();
+  const {
+    personalInfo,
+    experiences,
+    education,
+    projects,
+    skills,
+    customSections,
+    sectionOrder,
+    reorderSection,
+  } = useCVStore();
   const [zoom, setZoom] = useState(100);
   const [isExporting, setIsExporting] = useState(false);
   const documentRef = useRef<HTMLDivElement>(null);
@@ -38,6 +46,7 @@ export default function DocumentPreview() {
   };
 
   const renderSectionContent = (id: CVSection) => {
+    // 1. Check Standard Sections
     switch (id) {
       case 'personal':
         return (
@@ -245,11 +254,25 @@ export default function DocumentPreview() {
             </section>
           )
         );
-      default:
-        return null;
     }
+
+    // 2. Check Custom Sections
+    const custom = customSections.find((s) => s.id === id);
+    if (custom) {
+      return (
+        <section className="space-y-2">
+          <h2 className="border-b-2 border-black pb-0.5 text-sm font-bold uppercase">
+            {custom.title || 'NEW SECTION'}
+          </h2>
+          <ul className="mt-1 flex flex-col gap-1">{renderBullets(custom.content)}</ul>
+        </section>
+      );
+    }
+
+    return null;
   };
 
+  // PDF Download logic tetap sama...
   const downloadPDF = async () => {
     if (!documentRef.current || isExporting) return;
     setIsExporting(true);
@@ -257,8 +280,9 @@ export default function DocumentPreview() {
     try {
       const element = documentRef.current;
       const rootRect = element.getBoundingClientRect();
-      const linkElements = element.querySelectorAll('[data-link]');
 
+      // Ambil data link untuk dipetakan ke PDF
+      const linkElements = element.querySelectorAll('[data-link]');
       const linkData = Array.from(linkElements).map((el) => {
         const rect = el.getBoundingClientRect();
         return {
@@ -271,7 +295,7 @@ export default function DocumentPreview() {
       });
 
       const canvas = await html2canvas(element, {
-        scale: 3, // Cukup tajam, file size aman
+        scale: 3,
         useCORS: true,
         backgroundColor: '#ffffff',
         logging: false,
@@ -281,36 +305,65 @@ export default function DocumentPreview() {
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = pdf.internal.pageSize.getHeight();
 
+      // Hitung rasio
       const htmlToPdfRatio = pdfWidth / rootRect.width;
-      const imgData = canvas.toDataURL('image/jpeg', 0.98);
+      const imgData = canvas.toDataURL('image/jpeg', 0.95);
 
-      // Gunakan Math.floor untuk menghindari sisa pixel mikroskopis
-      const totalPdfHeight = Math.floor((canvas.height * pdfWidth) / canvas.width);
+      // Definisikan margin "aman" di dalam PDF (dalam mm)
+      // Kita ambil dari layout.topBottom yang dikonversi ke mm (1 inch = 25.4mm)
+      const marginMM = layout.topBottom * 25.4;
+      const effectivePageHeight = pdfHeight - marginMM * 2; // Area konten murni
 
-      let heightLeft = totalPdfHeight;
-      let position = 0;
+      const totalContentHeightInPDF = (canvas.height * pdfWidth) / canvas.width;
 
-      // Threshold 2mm biasanya aman untuk kompensasi pembulatan pixel
-      const marginErrorThreshold = 2;
+      let heightLeft = totalContentHeightInPDF;
+      let sourceY = 0; // Posisi y di sumber gambar
+      let pageNumber = 1;
 
-      while (heightLeft > marginErrorThreshold) {
-        pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, totalPdfHeight, undefined, 'FAST');
+      while (heightLeft > 0) {
+        // Jika bukan halaman pertama, tambahkan halaman baru
+        if (pageNumber > 1) pdf.addPage();
 
-        const pageStartY = -position / htmlToPdfRatio;
-        const pageEndY = pageStartY + pdfHeight / htmlToPdfRatio;
+        // Tambahkan gambar dengan teknik "clipping" manual via parameter
+        // addImage(data, format, x, y, w, h, alias, compression, rotation)
+        // Namun karena jsPDF addImage terbatas, kita gunakan koordinat Y negatif
+        // dan area putih untuk menutupi margin.
+
+        // Kita geser gambar ke atas (sourceY) dan tambahkan offset marginMM
+        pdf.addImage(
+          imgData,
+          'JPEG',
+          0,
+          marginMM - sourceY,
+          pdfWidth,
+          totalContentHeightInPDF,
+          undefined,
+          'FAST'
+        );
+
+        // Trik: Tambahkan rectangle putih di atas dan bawah untuk "masking" margin
+        // Ini memastikan margin top/bottom benar-benar bersih dari potongan text
+        pdf.setFillColor(255, 255, 255);
+        pdf.rect(0, 0, pdfWidth, marginMM, 'F'); // Mask Atas
+        pdf.rect(0, pdfHeight - marginMM, pdfWidth, marginMM, 'F'); // Mask Bawah
+
+        // Mapping Link
+        const pageStartY = sourceY / htmlToPdfRatio;
+        const pageEndY = (sourceY + effectivePageHeight) / htmlToPdfRatio;
 
         linkData.forEach((link) => {
           if (link.y >= pageStartY && link.y < pageEndY) {
             let finalUrl = link.url;
-            if (finalUrl.startsWith('wa:')) {
+            if (finalUrl.startsWith('wa:'))
               finalUrl = `https://wa.me/${finalUrl.replace(/\D/g, '')}`;
-            } else if (!finalUrl.startsWith('http')) {
-              finalUrl = `https://${finalUrl}`;
-            }
+            else if (!finalUrl.startsWith('http')) finalUrl = `https://${finalUrl}`;
+
+            // Hitung posisi link relatif terhadap halaman saat ini
+            const relativeYInPdf = link.y * htmlToPdfRatio - sourceY + marginMM;
 
             pdf.link(
               link.x * htmlToPdfRatio,
-              link.y * htmlToPdfRatio + position,
+              relativeYInPdf,
               link.w * htmlToPdfRatio,
               link.h * htmlToPdfRatio,
               { url: finalUrl }
@@ -318,12 +371,9 @@ export default function DocumentPreview() {
           }
         });
 
-        heightLeft -= pdfHeight;
-        position -= pdfHeight;
-
-        if (heightLeft > marginErrorThreshold) {
-          pdf.addPage();
-        }
+        sourceY += effectivePageHeight;
+        heightLeft -= effectivePageHeight;
+        pageNumber++;
       }
 
       pdf.save(`${personalInfo.fullName || 'CV'}_Resume.pdf`);
@@ -338,11 +388,10 @@ export default function DocumentPreview() {
     const handleTrigger = () => downloadPDF();
     window.addEventListener('download-cv', handleTrigger);
     return () => window.removeEventListener('download-cv', handleTrigger);
-  }, [personalInfo, experiences, education, projects, skills, layout]);
+  }, [personalInfo, experiences, education, projects, skills, customSections, layout]);
 
   return (
     <div className="flex w-full flex-col items-center">
-      {/* Controls */}
       <div className="mb-4 flex w-full flex-wrap items-center justify-end gap-3 px-4">
         {isExporting && (
           <div className="text-primary flex animate-pulse items-center gap-2 text-xs font-bold">
@@ -410,7 +459,6 @@ export default function DocumentPreview() {
         </div>
       </div>
 
-      {/* Document Container */}
       <div
         className="flex w-full origin-top justify-center transition-transform duration-200"
         style={{ transform: `scale(${zoom / 100})` }}
@@ -421,8 +469,6 @@ export default function DocumentPreview() {
             padding: `${layout.topBottom}in ${layout.leftRight}in`,
             lineHeight: layout.lineHeight,
           }}
-          // PENTING: min-h diganti ke h-fit agar tidak memaksa tinggi jika konten sedikit
-          // Ditambah min-h-[10cm] hanya agar preview tidak terlalu kecil saat kosong
           className="flex h-fit min-h-[15cm] w-[21cm] flex-col gap-5 overflow-hidden bg-white text-justify text-black shadow-2xl"
         >
           {sectionOrder.map((sectionId) => {

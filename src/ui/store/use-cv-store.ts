@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type CVSection = 'personal' | 'experience' | 'projects' | 'education' | 'skills';
+export type CVSection = 'personal' | 'experience' | 'projects' | 'education' | 'skills' | string;
 
 export interface Experience {
   id: string;
@@ -20,6 +20,12 @@ export interface Project {
   link: string;
   startDate: string;
   description: string;
+}
+
+export interface CustomSection {
+  id: string;
+  title: string;
+  content: string;
 }
 
 interface CVState {
@@ -43,7 +49,9 @@ interface CVState {
     gpa: string;
     relevantSubjects: string;
   };
+  customSections: CustomSection[];
 
+  // Actions
   reorderSection: (section: CVSection, direction: 'up' | 'down') => void;
   setPersonalInfo: (info: Partial<CVState['personalInfo']>) => void;
   setSkills: (skills: Partial<CVState['skills']>) => void;
@@ -58,6 +66,11 @@ interface CVState {
   updateProject: (id: string, data: Partial<Project>) => void;
   removeProject: (id: string) => void;
   reorderProject: (id: string, direction: 'up' | 'down') => void;
+
+  // Custom Section Actions
+  addCustomSection: () => void;
+  updateCustomSection: (id: string, data: Partial<CustomSection>) => void;
+  removeCustomSection: (id: string) => void;
 }
 
 export const useCVStore = create<CVState>()(
@@ -83,6 +96,7 @@ export const useCVStore = create<CVState>()(
         gpa: '',
         relevantSubjects: '',
       },
+      customSections: [],
 
       reorderSection: (section, direction) =>
         set((state) => {
@@ -169,6 +183,25 @@ export const useCVStore = create<CVState>()(
             [newProjs[index], newProjs[target]] = [newProjs[target], newProjs[index]];
           return { projects: newProjs };
         }),
+
+      // Custom Section Logic
+      addCustomSection: () =>
+        set((state) => {
+          const id = `custom-${crypto.randomUUID()}`;
+          return {
+            customSections: [...state.customSections, { id, title: 'NEW SECTION', content: '' }],
+            sectionOrder: [...state.sectionOrder, id],
+          };
+        }),
+      updateCustomSection: (id, data) =>
+        set((state) => ({
+          customSections: state.customSections.map((s) => (s.id === id ? { ...s, ...data } : s)),
+        })),
+      removeCustomSection: (id) =>
+        set((state) => ({
+          customSections: state.customSections.filter((s) => s.id !== id),
+          sectionOrder: state.sectionOrder.filter((o) => o !== id),
+        })),
     }),
     { name: 'cv-builder-storage' }
   )
