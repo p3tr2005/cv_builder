@@ -23,6 +23,7 @@ export const ModernAts: React.FC<ModernAtsProps> = ({ config }) => {
     projects,
     education,
     skills,
+    organizations, // Tambahkan ini
     sectionOrder,
     customSections,
     pageBreaks,
@@ -242,6 +243,30 @@ export const ModernAts: React.FC<ModernAtsProps> = ({ config }) => {
             </section>
           )
         );
+
+      case 'organizations':
+        return (
+          organizations?.length > 0 && (
+            <section className="mb-5 text-left">
+              <h2 className="mb-3 border-b border-gray-900 text-[12px] font-bold tracking-widest text-black uppercase">
+                Organizations
+              </h2>
+              {organizations.map((org: any) => (
+                <div key={org.id} className="mb-4">
+                  <div className="flex justify-between text-[13px] font-bold">
+                    <span>{org.name}</span>
+                    <span>{org.startDate}</span>
+                  </div>
+                  <div className="mb-1 flex justify-between text-[12px] text-gray-900 italic">
+                    <span>{org.role}</span>
+                  </div>
+                  {renderBulletPoints(org.description)}
+                </div>
+              ))}
+            </section>
+          )
+        );
+
       default:
         return null;
     }
@@ -267,10 +292,9 @@ export const ModernAts: React.FC<ModernAtsProps> = ({ config }) => {
 
         return (
           <div key={sectionId} className="group relative">
-            {/* --- SPACER CONTROL (RENDER SEBELUM SECTION) --- */}
+            {/* --- SPACER CONTROL --- */}
             {hasSpacer && (
               <div className="relative" style={{ height: `${spacerHeight}px` }}>
-                {/* Gunakan class print:hidden secara eksplisit */}
                 <div className="absolute inset-0 flex items-center justify-center border-y border-dashed border-blue-200 bg-blue-50/10 transition-colors hover:bg-blue-50/30 print:hidden">
                   <div className="z-50 flex items-center gap-3 rounded-lg border border-blue-200 bg-white px-3 py-1.5 shadow-md">
                     <MoveVertical size={14} className="text-blue-500" />
@@ -293,12 +317,11 @@ export const ModernAts: React.FC<ModernAtsProps> = ({ config }) => {
                     </button>
                   </div>
                 </div>
-
-                {/* Spacer transparan yang akan tetap di-screenshot oleh html2canvas */}
                 <div style={{ height: `${spacerHeight}px` }} className="w-full" />
               </div>
             )}
-            {/* --- FLOATING CONTROLS (SIDEBAR) --- */}
+
+            {/* --- FLOATING CONTROLS --- */}
             <div className="absolute top-0 -left-12 flex translate-x-2 flex-col gap-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100 print:hidden">
               <button
                 onClick={() => reorderSection(sectionId, 'up')}
@@ -327,6 +350,7 @@ export const ModernAts: React.FC<ModernAtsProps> = ({ config }) => {
                 <ChevronDown size={16} />
               </button>
             </div>
+
             {/* --- SECTION CONTENT WRAPPER --- */}
             <div className="rounded-sm transition-all duration-300 group-hover:bg-blue-50/10 group-hover:ring-1 group-hover:ring-blue-100/50">
               {renderSectionContent(sectionId)}

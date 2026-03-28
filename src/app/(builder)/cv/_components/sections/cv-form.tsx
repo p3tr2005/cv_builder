@@ -24,6 +24,7 @@ import {
   Settings,
   Trash2,
   User,
+  Users, // Icon tambahan untuk Organization
 } from 'lucide-react';
 
 import { compressImage } from '@/utils/fn';
@@ -44,6 +45,11 @@ export function CVForm() {
     updateProject,
     removeProject,
     reorderProject,
+    organizations, // Tambahan
+    addOrganization, // Tambahan
+    updateOrganization, // Tambahan
+    removeOrganization, // Tambahan
+    reorderOrganization, // Tambahan
     education,
     setEducation,
     skills,
@@ -52,7 +58,6 @@ export function CVForm() {
     addCustomSection,
     updateCustomSection,
     removeCustomSection,
-    // Pastikan ini ada di store kamu:
     sectionOrder,
     reorderSection,
   } = useCVStore();
@@ -67,7 +72,7 @@ export function CVForm() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-12 pb-24">
-      {/* 0. Section Ordering (NEW) */}
+      {/* 0. Section Ordering */}
       <section className="bg-muted/20 space-y-4 rounded-xl border p-6">
         <h3 className="text-primary flex items-center gap-2 text-lg font-bold">
           <LayoutGrid className="h-5 w-5" /> Section Order
@@ -491,6 +496,81 @@ export function CVForm() {
                 placeholder="Project Details"
                 value={proj.description}
                 onChange={(e) => updateProject(proj.id, { description: e.target.value })}
+              />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <Separator />
+
+      {/* 4.5 Organization (NEW) */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-primary flex items-center gap-2 text-lg font-bold">
+            <Users className="h-5 w-5" /> Organization
+          </h3>
+          <Button variant="outline" size="sm" onClick={addOrganization}>
+            <Plus className="mr-2 h-4 w-4" /> Add
+          </Button>
+        </div>
+        <div className="space-y-4">
+          {organizations.map((org, index) => (
+            <div
+              key={org.id}
+              className="group bg-card/50 hover:border-primary/40 relative space-y-3 rounded-lg border p-4 transition-all"
+            >
+              <div className="absolute top-2 -right-3 flex flex-col gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  className="h-7 w-7 rounded-full shadow-md"
+                  onClick={() => reorderOrganization(org.id, 'up')}
+                  disabled={index === 0}
+                >
+                  <ChevronUp className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  className="h-7 w-7 rounded-full shadow-md"
+                  onClick={() => reorderOrganization(org.id, 'down')}
+                  disabled={index === organizations.length - 1}
+                >
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="icon"
+                  className="h-7 w-7 rounded-full shadow-md"
+                  onClick={() => removeOrganization(org.id)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  placeholder="Organization Name"
+                  value={org.name}
+                  onChange={(e) => updateOrganization(org.id, { name: e.target.value })}
+                />
+                <Input
+                  placeholder="Role"
+                  value={org.role}
+                  onChange={(e) => updateOrganization(org.id, { role: e.target.value })}
+                />
+                <div className="col-span-full">
+                  <Input
+                    placeholder="Period (e.g. 2022 - 2023)"
+                    value={org.startDate}
+                    onChange={(e) => updateOrganization(org.id, { startDate: e.target.value })}
+                  />
+                </div>
+              </div>
+              <Textarea
+                placeholder="Description / Activities"
+                value={org.description}
+                onChange={(e) => updateOrganization(org.id, { description: e.target.value })}
               />
             </div>
           ))}

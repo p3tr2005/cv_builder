@@ -1,7 +1,14 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type CVSection = 'personal' | 'experience' | 'projects' | 'education' | 'skills' | string;
+export type CVSection =
+  | 'personal'
+  | 'experience'
+  | 'projects'
+  | 'education'
+  | 'skills'
+  | 'organization'
+  | string;
 
 export interface Experience {
   id: string;
@@ -18,6 +25,14 @@ export interface Project {
   name: string;
   role: string;
   link: string;
+  startDate: string;
+  description: string;
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  role: string;
   startDate: string;
   description: string;
 }
@@ -49,6 +64,7 @@ interface CVState {
   };
   experiences: Experience[];
   projects: Project[];
+  organizations: Organization[];
   skills: { hard: string; soft: string };
   education: {
     school: string;
@@ -68,14 +84,22 @@ interface CVState {
   setSkills: (skills: Partial<CVState['skills']>) => void;
   setEducation: (edu: Partial<CVState['education']>) => void;
   setFullState: (state: Partial<CVState>) => void;
+
   addExperience: () => void;
   updateExperience: (id: string, data: Partial<Experience>) => void;
   removeExperience: (id: string) => void;
   reorderExperience: (id: string, direction: 'up' | 'down') => void;
+
   addProject: () => void;
   updateProject: (id: string, data: Partial<Project>) => void;
   removeProject: (id: string) => void;
   reorderProject: (id: string, direction: 'up' | 'down') => void;
+
+  addOrganization: () => void;
+  updateOrganization: (id: string, data: Partial<Organization>) => void;
+  removeOrganization: (id: string) => void;
+  reorderOrganization: (id: string, direction: 'up' | 'down') => void;
+
   addCustomSection: () => void;
   updateCustomSection: (id: string, data: Partial<CustomSection>) => void;
   removeCustomSection: (id: string) => void;
@@ -84,7 +108,7 @@ interface CVState {
 export const useCVStore = create<CVState>()(
   persist(
     (set) => ({
-      sectionOrder: ['personal', 'experience', 'projects', 'education', 'skills'],
+      sectionOrder: ['personal', 'experience', 'projects', 'organization', 'education', 'skills'],
       pageBreaks: {},
       personalInfo: {
         fullName: 'PETER SAHANAYA',
@@ -103,6 +127,7 @@ export const useCVStore = create<CVState>()(
       },
       experiences: [],
       projects: [],
+      organizations: [],
       skills: { hard: '', soft: '' },
       education: {
         school: '',
@@ -248,6 +273,44 @@ export const useCVStore = create<CVState>()(
           if (target >= 0 && target < newProjs.length)
             [newProjs[index], newProjs[target]] = [newProjs[target], newProjs[index]];
           return { projects: newProjs };
+        }),
+
+      addOrganization: () =>
+        set((state) => ({
+          organizations: [
+            ...state.organizations,
+            {
+              id: crypto.randomUUID(),
+              name: '',
+              role: '',
+              startDate: '',
+              description: '',
+            },
+          ],
+        })),
+      updateOrganization: (id, data) =>
+        set((state) => ({
+          organizations: state.organizations.map((org) =>
+            org.id === id ? { ...org, ...data } : org
+          ),
+        })),
+      removeOrganization: (id) =>
+        set((state) => {
+          const newBreaks = { ...state.pageBreaks };
+          delete newBreaks[id];
+          return {
+            organizations: state.organizations.filter((org) => org.id !== id),
+            pageBreaks: newBreaks,
+          };
+        }),
+      reorderOrganization: (id, direction) =>
+        set((state) => {
+          const index = state.organizations.findIndex((org) => org.id === id);
+          const newOrgs = [...state.organizations];
+          const target = direction === 'up' ? index - 1 : index + 1;
+          if (target >= 0 && target < newOrgs.length)
+            [newOrgs[index], newOrgs[target]] = [newOrgs[target], newOrgs[index]];
+          return { organizations: newOrgs };
         }),
 
       addCustomSection: () =>
