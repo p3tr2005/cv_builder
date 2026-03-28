@@ -201,3 +201,63 @@
     letter-spacing: var(--tracking-normal);
   }
 }
+
+@media print {
+  /* 1. Sembunyikan elemen UI yang mengganggu */
+  .no-print,
+  nav,
+  aside,
+  button,
+  form,
+  header:not(#cv-preview *),
+  footer:not(#cv-preview *) {
+    display: none !important;
+  }
+
+  /* 2. Reset Layout Body agar tidak ada sisa margin/padding aplikasi */
+  html,
+  body {
+    background-color: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    overflow: visible !important;
+  }
+
+  /* 3. Paksa SEMUA PARENT dari cv-preview untuk tidak memiliki margin/padding/shadow */
+  /* Ini yang mencegah 'Halaman Putih' atau 'Halaman Kosong' */
+  main,
+  div#root,
+  div#__next,
+  .min-h-screen {
+    margin: 0 !important;
+    padding: 0 !important;
+    display: block !important;
+    min-height: 0 !important;
+    background: none !important;
+  }
+
+  /* 4. Target UTAMA: cv-preview harus tampil absolut di titik 0,0 */
+  #cv-preview {
+    position: fixed !important; /* Gunakan fixed untuk memaksa posisi di kertas */
+    top: 0 !important;
+    left: 0 !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    z-index: 9999 !important;
+    visibility: visible !important;
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+    box-shadow: none !important;
+    transform: none !important; /* Matikan zoom saat print */
+  }
+
+  /* 5. Hilangkan Header/Footer bawaan Browser (URL & Tanggal) */
+  @page {
+    size: A4;
+    margin: 0;
+  }
+}

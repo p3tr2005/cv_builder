@@ -30,6 +30,7 @@ export interface CustomSection {
 
 interface CVState {
   sectionOrder: CVSection[];
+  pageBreaks: Record<string, number>; // ID section -> Tinggi Spacer (px)
   personalInfo: {
     fullName: string;
     email: string;
@@ -59,6 +60,8 @@ interface CVState {
   customSections: CustomSection[];
 
   reorderSection: (section: CVSection, direction: 'up' | 'down') => void;
+  togglePageBreak: (sectionId: string) => void;
+  updatePageBreak: (sectionId: string, height: number) => void;
   setPersonalInfo: (info: Partial<CVState['personalInfo']>) => void;
   setProfileImage: (base64?: string) => void;
   setImageConfig: (config: Partial<CVState['personalInfo']['imageConfig']>) => void;
@@ -82,6 +85,7 @@ export const useCVStore = create<CVState>()(
   persist(
     (set) => ({
       sectionOrder: ['personal', 'experience', 'projects', 'education', 'skills'],
+      pageBreaks: {},
       personalInfo: {
         fullName: 'PETER SAHANAYA',
         email: '',
@@ -120,6 +124,22 @@ export const useCVStore = create<CVState>()(
           return { sectionOrder: newOrder };
         }),
 
+      togglePageBreak: (sectionId) =>
+        set((state) => {
+          const newBreaks = { ...state.pageBreaks };
+          if (newBreaks[sectionId] !== undefined) {
+            delete newBreaks[sectionId];
+          } else {
+            newBreaks[sectionId] = 100; // Default awal 100px
+          }
+          return { pageBreaks: newBreaks };
+        }),
+
+      updatePageBreak: (sectionId, height) =>
+        set((state) => ({
+          pageBreaks: { ...state.pageBreaks, [sectionId]: height },
+        })),
+
       setFullState: (newState) => set((state) => ({ ...state, ...newState })),
 
       setPersonalInfo: (info) =>
@@ -127,15 +147,8 @@ export const useCVStore = create<CVState>()(
           personalInfo: {
             ...state.personalInfo,
             ...info,
-            links: {
-              ...state.personalInfo?.links,
-              ...(info.links || {}),
-            },
-            // Pastikan imageConfig tidak hilang saat update personal info
-            imageConfig: {
-              ...state.personalInfo?.imageConfig,
-              ...(info.imageConfig || {}),
-            },
+            links: { ...state.personalInfo?.links, ...(info.links || {}) },
+            imageConfig: { ...state.personalInfo?.imageConfig, ...(info.imageConfig || {}) },
           },
         })),
 
@@ -182,7 +195,14 @@ export const useCVStore = create<CVState>()(
           experiences: state.experiences.map((exp) => (exp.id === id ? { ...exp, ...data } : exp)),
         })),
       removeExperience: (id) =>
-        set((state) => ({ experiences: state.experiences.filter((exp) => exp.id !== id) })),
+        set((state) => {
+          const newBreaks = { ...state.pageBreaks };
+          delete newBreaks[id];
+          return {
+            experiences: state.experiences.filter((exp) => exp.id !== id),
+            pageBreaks: newBreaks,
+          };
+        }),
       reorderExperience: (id, direction) =>
         set((state) => {
           const index = state.experiences.findIndex((exp) => exp.id === id);
@@ -212,7 +232,14 @@ export const useCVStore = create<CVState>()(
           projects: state.projects.map((p) => (p.id === id ? { ...p, ...data } : p)),
         })),
       removeProject: (id) =>
-        set((state) => ({ projects: state.projects.filter((p) => p.id !== id) })),
+        set((state) => {
+          const newBreaks = { ...state.pageBreaks };
+          delete newBreaks[id];
+          return {
+            projects: state.projects.filter((p) => p.id !== id),
+            pageBreaks: newBreaks,
+          };
+        }),
       reorderProject: (id, direction) =>
         set((state) => {
           const index = state.projects.findIndex((p) => p.id === id);
@@ -236,10 +263,15 @@ export const useCVStore = create<CVState>()(
           customSections: state.customSections.map((s) => (s.id === id ? { ...s, ...data } : s)),
         })),
       removeCustomSection: (id) =>
-        set((state) => ({
-          customSections: state.customSections.filter((s) => s.id !== id),
-          sectionOrder: state.sectionOrder.filter((o) => o !== id),
-        })),
+        set((state) => {
+          const newBreaks = { ...state.pageBreaks };
+          delete newBreaks[id];
+          return {
+            customSections: state.customSections.filter((s) => s.id !== id),
+            sectionOrder: state.sectionOrder.filter((o) => o !== id),
+            pageBreaks: newBreaks,
+          };
+        }),
     }),
     { name: 'cv-builder-storage' }
   )

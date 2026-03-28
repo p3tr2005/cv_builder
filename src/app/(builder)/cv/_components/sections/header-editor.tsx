@@ -64,20 +64,6 @@ export default function HeaderEditor({ selectedTemplate }: HeaderEditorProps) {
         </Button>
 
         <DataTransfer />
-
-        <Button
-          size="sm"
-          className="gap-2 font-bold shadow-sm"
-          onClick={triggerDownload}
-          disabled={isGenerating}
-        >
-          {isGenerating ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Download className="h-4 w-4" />
-          )}
-          {isGenerating ? 'GENERATING...' : 'DOWNLOAD PDF'}
-        </Button>
       </div>
     </header>
   );

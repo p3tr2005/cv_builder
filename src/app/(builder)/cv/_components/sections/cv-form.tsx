@@ -17,11 +17,16 @@ import {
   FolderGit2,
   Globe,
   Image as ImageIcon,
+  LayoutGrid,
+  MoveDown,
+  MoveUp,
   Plus,
   Settings,
   Trash2,
   User,
 } from 'lucide-react';
+
+import { compressImage } from '@/utils/fn';
 
 export function CVForm() {
   const {
@@ -47,23 +52,66 @@ export function CVForm() {
     addCustomSection,
     updateCustomSection,
     removeCustomSection,
+    // Pastikan ini ada di store kamu:
+    sectionOrder,
+    reorderSection,
   } = useCVStore();
 
-  // Helper untuk handle image upload ke Base64
-  const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleImageChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setProfileImage(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+      const compressed = await compressImage(file);
+      setProfileImage(compressed);
     }
   };
 
   return (
     <div className="mx-auto max-w-2xl space-y-12 pb-24">
-      {/* 0. Photo Configuration */}
+      {/* 0. Section Ordering (NEW) */}
+      <section className="bg-muted/20 space-y-4 rounded-xl border p-6">
+        <h3 className="text-primary flex items-center gap-2 text-lg font-bold">
+          <LayoutGrid className="h-5 w-5" /> Section Order
+        </h3>
+        <p className="text-muted-foreground text-[10px] font-bold uppercase">
+          Use arrows to reorder CV sections layout
+        </p>
+        <div className="grid grid-cols-1 gap-2">
+          {sectionOrder.map((sectionId, index) => (
+            <div
+              key={sectionId}
+              className="bg-background flex items-center justify-between rounded-lg border px-4 py-2 shadow-sm"
+            >
+              <span className="text-[11px] font-bold tracking-wider uppercase italic">
+                {sectionId.replace('-', ' ')}
+              </span>
+              <div className="flex gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={() => reorderSection(sectionId, 'up')}
+                  disabled={index === 0}
+                >
+                  <MoveUp className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={() => reorderSection(sectionId, 'down')}
+                  disabled={index === sectionOrder.length - 1}
+                >
+                  <MoveDown className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <Separator />
+
+      {/* 1. Photo Configuration */}
       <section className="bg-muted/30 space-y-4 rounded-xl border border-dashed p-6">
         <h3 className="text-primary flex items-center gap-2 text-lg font-bold">
           <ImageIcon className="h-5 w-5" /> Profile Photo
@@ -132,50 +180,104 @@ export function CVForm() {
           </div>
 
           {personalInfo.imageConfig?.enabled && (
-            <>
-              <div className="space-y-3">
-                <div className="flex justify-between">
-                  <Label className="text-[10px] font-bold uppercase">Photo Size</Label>
-                  <span className="font-mono text-[10px]">{personalInfo.imageConfig.size}px</span>
+            <div className="col-span-full grid grid-cols-1 gap-6 pt-4 md:grid-cols-2">
+              <div className="space-y-4">
+                <div className="space-y-3">
+                  <div className="flex justify-between">
+                    <Label className="text-[10px] font-bold uppercase">Photo Size</Label>
+                    <span className="font-mono text-[10px]">{personalInfo.imageConfig.size}px</span>
+                  </div>
+                  <Slider
+                    value={[personalInfo.imageConfig.size]}
+                    min={60}
+                    max={150}
+                    step={1}
+                    onValueChange={([val]) => setImageConfig({ size: val })}
+                  />
                 </div>
-                <Slider
-                  value={[personalInfo.imageConfig.size]}
-                  min={60}
-                  max={120}
-                  step={5}
-                  onValueChange={([val]) => setImageConfig({ size: val })}
-                />
+
+                <div className="space-y-3">
+                  <Label className="text-[10px] font-bold uppercase">Alignment</Label>
+                  <div className="flex gap-2">
+                    <Button
+                      variant={personalInfo.imageConfig.position === 'left' ? 'default' : 'outline'}
+                      size="sm"
+                      className="h-8 flex-1 text-[10px]"
+                      onClick={() => setImageConfig({ position: 'left' })}
+                    >
+                      LEFT
+                    </Button>
+                    <Button
+                      variant={
+                        personalInfo.imageConfig.position === 'right' ? 'default' : 'outline'
+                      }
+                      size="sm"
+                      className="h-8 flex-1 text-[10px]"
+                      onClick={() => setImageConfig({ position: 'right' })}
+                    >
+                      RIGHT
+                    </Button>
+                  </div>
+                </div>
               </div>
 
-              <div className="space-y-3">
-                <Label className="text-[10px] font-bold uppercase">Photo Position</Label>
-                <div className="flex gap-2">
-                  <Button
-                    variant={personalInfo.imageConfig.position === 'left' ? 'default' : 'outline'}
-                    size="sm"
-                    className="h-8 flex-1 text-[10px]"
-                    onClick={() => setImageConfig({ position: 'left' })}
-                  >
-                    LEFT
-                  </Button>
-                  <Button
-                    variant={personalInfo.imageConfig.position === 'right' ? 'default' : 'outline'}
-                    size="sm"
-                    className="h-8 flex-1 text-[10px]"
-                    onClick={() => setImageConfig({ position: 'right' })}
-                  >
-                    RIGHT
-                  </Button>
+              <div className="space-y-4 border-l pl-0 md:pl-6">
+                <div className="space-y-3">
+                  <div className="flex justify-between">
+                    <Label className="text-[10px] font-bold uppercase">Zoom / Scale</Label>
+                    <span className="font-mono text-[10px]">
+                      {personalInfo.imageConfig.scale || 1}x
+                    </span>
+                  </div>
+                  <Slider
+                    value={[personalInfo.imageConfig.scale || 1]}
+                    min={0.5}
+                    max={3}
+                    step={0.1}
+                    onValueChange={([val]) => setImageConfig({ scale: val })}
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex justify-between">
+                    <Label className="text-[10px] font-bold uppercase">X Position</Label>
+                    <span className="font-mono text-[10px]">
+                      {personalInfo.imageConfig.x || 0}px
+                    </span>
+                  </div>
+                  <Slider
+                    value={[personalInfo.imageConfig.x || 0]}
+                    min={-100}
+                    max={100}
+                    step={1}
+                    onValueChange={([val]) => setImageConfig({ x: val })}
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex justify-between">
+                    <Label className="text-[10px] font-bold uppercase">Y Position</Label>
+                    <span className="font-mono text-[10px]">
+                      {personalInfo.imageConfig.y || 0}px
+                    </span>
+                  </div>
+                  <Slider
+                    value={[personalInfo.imageConfig.y || 0]}
+                    min={-100}
+                    max={100}
+                    step={1}
+                    onValueChange={([val]) => setImageConfig({ y: val })}
+                  />
                 </div>
               </div>
-            </>
+            </div>
           )}
         </div>
       </section>
 
       <Separator />
 
-      {/* 1. Contact & Summary */}
+      {/* 2. Contact & Summary */}
       <section className="space-y-4">
         <h3 className="text-primary flex items-center gap-2 text-lg font-bold">
           <Globe className="h-5 w-5" /> Contact & Summary
@@ -234,7 +336,7 @@ export function CVForm() {
 
       <Separator />
 
-      {/* 2. Experience */}
+      {/* 3. Experience */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-primary flex items-center gap-2 text-lg font-bold">
@@ -319,7 +421,7 @@ export function CVForm() {
 
       <Separator />
 
-      {/* 3. Projects */}
+      {/* 4. Projects */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-primary flex items-center gap-2 text-lg font-bold">
@@ -397,7 +499,83 @@ export function CVForm() {
 
       <Separator />
 
-      {/* 4. Custom Sections */}
+      {/* 5. Education */}
+      <section className="space-y-4">
+        <h3 className="text-primary flex items-center gap-2 text-lg font-bold">
+          <Globe className="h-5 w-5" /> Education
+        </h3>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="space-y-1">
+            <Label className="text-[10px] font-bold uppercase">School / University</Label>
+            <Input
+              placeholder="e.g. SMA Negeri 1 Bekasi"
+              value={education.school}
+              onChange={(e) => setEducation({ school: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-[10px] font-bold uppercase">Degree / Major</Label>
+            <Input
+              placeholder="e.g. MIPA / IPS"
+              value={education.degree}
+              onChange={(e) => setEducation({ degree: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-[10px] font-bold uppercase">Period</Label>
+            <Input
+              placeholder="e.g. 2021 - 2024"
+              value={education.period}
+              onChange={(e) => setEducation({ period: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-[10px] font-bold uppercase">GPA (Optional)</Label>
+            <Input
+              placeholder="e.g. 3.8/4.0"
+              value={education.gpa}
+              onChange={(e) => setEducation({ gpa: e.target.value })}
+            />
+          </div>
+        </div>
+      </section>
+
+      <Separator />
+
+      {/* 6. Skills */}
+      <section className="space-y-4">
+        <h3 className="text-primary flex items-center gap-2 text-lg font-bold">
+          <Settings className="h-5 w-5" /> Skills
+        </h3>
+        <div className="grid grid-cols-1 gap-6">
+          <div className="space-y-2">
+            <Label className="text-muted-foreground text-[10px] font-bold uppercase">
+              Hard Skills (Tools, Languages, Technical)
+            </Label>
+            <Textarea
+              placeholder="e.g. Microsoft Excel (Pivot Tables), Google Sheets, TOEFL 500, Data Entry"
+              value={skills.hard}
+              onChange={(e) => setSkills({ hard: e.target.value })}
+              className="min-h-[80px]"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label className="text-muted-foreground text-[10px] font-bold uppercase">
+              Soft Skills (Personality, Communication)
+            </Label>
+            <Textarea
+              placeholder="e.g. Detail Oriented, Fast Learner, Professional Communication"
+              value={skills.soft}
+              onChange={(e) => setSkills({ soft: e.target.value })}
+              className="min-h-[80px]"
+            />
+          </div>
+        </div>
+      </section>
+
+      <Separator />
+
+      {/* 7. Custom Sections */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-primary flex items-center gap-2 text-lg font-bold">
